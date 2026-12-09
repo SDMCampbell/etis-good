@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amen · Samuel Campbell</title>
+  <meta name="description" content="The Amen break, taken apart: see the four bars, then chop, reverse, stutter and re-pitch them into jungle.">
+  <meta name="theme-color" content="#050806">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    /* Amen: the four-bar break as 32 eighth-note slices. The top strip is the break as it was played; the grid below is
+       the order it's played in now (one row per bar). The drums are made here with maths: there is no recording. */
+    html, body { height: 100%; overflow: hidden; }
+    body.amen { display: flex; flex-direction: column; font-size: 13px; --k: #39FF7A; --s: #FFE27A; --h: #7FE9FF; --x: #C7A6FF; }
+    .a-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 18px 6px; position: relative; z-index: 3; }
+    .a-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
+    .a-top .site-menu { margin-left: auto; }
+    .amen button, .amen .filebtn { font: inherit; color: var(--text); background: rgb(5 8 6 / .7); border: 1px solid rgb(255 255 255 / .18); border-radius: 3px; padding: 4px 9px; min-height: 30px; cursor: pointer; }
+    .amen button:hover, .amen .filebtn:hover { border-color: var(--accent); color: var(--accent); }
+    .amen button.on, .amen button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+    .amen button:disabled { opacity: .4; cursor: default; }
+    .amen input[type=number] { width: 6ch; font: inherit; color: var(--accent); background: none; border: 0; border-bottom: 1px dashed rgb(57 255 122 / .45); text-align: center; }
+    .amen input[type=range] { accent-color: var(--accent); width: 130px; vertical-align: middle; }
+    .amen label { white-space: nowrap; }
+    #playBtn { min-width: 9ch; }
+    .amen select { font: inherit; color: var(--accent); background: rgb(5 8 6 / .9); border: 1px solid rgb(255 255 255 / .18); border-radius: 3px; padding: 4px 6px; min-height: 30px; max-width: 22ch; }
+    .amen .filebtn { display: inline-flex; align-items: center; gap: .6ch; position: relative; } .amen input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; } .amen .filebtn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .cover .dropzone { border: 2px dashed rgb(57 255 122 / .5); border-radius: 10px; padding: 14px 22px; color: var(--hi); }
+    #dropCover { pointer-events: none; } #dropCover .dropzone { font-size: clamp(20px, 3vw, 32px); padding: 40px 60px; border-color: var(--accent); }
+    #status { margin: 0; padding: 0 18px 6px; color: var(--dim); position: relative; z-index: 2; min-height: 1.6em; }
+    #status b { color: var(--accent); font-weight: 400; }
+    #stage { flex: 1; min-height: 0; position: relative; z-index: 1; display: flex; flex-direction: column; }
+    .view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 18px 16px; }
+    .view[hidden] { display: none; }
+    .cap { margin: 0; color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .cap i { font-style: normal; } .cap .k { color: var(--k); } .cap .s { color: var(--s); } .cap .h { color: var(--h); }
+    /* the break as played */
+    #srcCv { display: block; width: 100%; height: clamp(54px, 13vh, 110px); border: 1px solid rgb(255 255 255 / .12); background: rgb(5 8 6 / .55); cursor: pointer; touch-action: none; }
+    /* the order it plays in: 4 bars x 8 slices */
+    #pat { flex: 1; min-height: 120px; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(4, 1fr); gap: 5px; }
+    .amen .slot { --c: var(--h); position: relative; min-width: 0; min-height: 0; padding: 0; border-radius: 2px; border-color: color-mix(in srgb, var(--c) 28%, transparent); background: rgb(5 8 6 / .6); overflow: hidden; touch-action: none; }
+    .slot[data-cls="k"] { --c: var(--k); } .slot[data-cls="s"] { --c: var(--s); }
+    .slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .slot .n { position: absolute; left: 4px; top: 2px; font-size: 10px; color: var(--c); opacity: .8; }
+    .slot .key { position: absolute; right: 4px; top: 2px; font-size: 10px; color: var(--dim); opacity: .6; }
+    .amen .slot:hover { border-color: var(--c); }
+    .slot.now { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, rgb(5 8 6 / .6)); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+    .slot .b { position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: var(--x); text-shadow: 0 0 4px #050806, 0 0 2px #050806; }
+    .amen .slot.sel { border-color: var(--hi); box-shadow: 0 0 0 1px var(--hi) inset; }
+    .slot.drag { opacity: .35; } .amen .slot.over { border-color: var(--x); box-shadow: 0 0 0 2px var(--x) inset; }
+    #ghost { position: fixed; z-index: 50; pointer-events: none; padding: 3px 8px; border: 1px solid var(--x); border-radius: 3px; background: rgb(5 8 6 / .9); color: var(--x); transform: translate(12px, 12px); }
+    /* the editor for the selected slot (in the page after the grid, shown above it) */
+    #v-chop > .cap:first-child { order: 1; } #srcCv { order: 2; } #v-chop .cap2 { order: 3; } #tools { order: 3; } #pat { order: 5; }
+    #edit { order: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 32px; }
+    #edit .grp { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    #edit .val { min-width: 7ch; text-align: center; color: var(--accent); }
+    #edit #edWho { color: var(--hi); min-width: 13ch; }
+    #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+    #tools .cap { margin-right: auto; }
+    /* the sound panel: a dropdown in the top bar */
+    .fx { position: relative; } .fx summary { list-style: none; cursor: pointer; padding: 4px 9px; min-height: 30px; display: inline-flex; align-items: center; border: 1px solid rgb(255 255 255 / .18); border-radius: 3px; background: rgb(5 8 6 / .7); user-select: none; }
+    .fx summary::-webkit-details-marker { display: none; } .fx summary::after { content: " ▾"; white-space: pre; } .fx[open] summary { border-color: var(--accent); color: var(--accent); }
+    .fx .panel { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; padding: 12px 14px; min-width: 300px; border: 1px solid rgb(255 255 255 / .18); border-radius: 4px; background: rgb(5 8 6 / .96); }
+    .fx .panel output { color: var(--accent); min-width: 8ch; text-align: right; } .fx .panel .wide { grid-column: 1 / -1; white-space: normal; }
+    .fx .panel input[type=checkbox] { accent-color: var(--accent); }
+    .slot:nth-child(8n+5) { margin-left: 5px; } .slot:nth-child(8n+4) { margin-right: 5px; }
+    /* the view switcher */
+    #views { display: inline-flex; gap: 0; } #views button { border-radius: 0; margin-left: -1px; } #views button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; } #views button:last-child { border-radius: 0 3px 3px 0; }
+    #views button[aria-pressed="true"] { background: var(--accent); color: #050806; border-color: var(--accent); position: relative; }
+    .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .tools .cap { margin-right: auto; }
+    /* the drummer: the same four bars as hits on a 16th-note grid, one block per bar, one lane per drum */
+    #drum { flex: 1; min-height: 160px; display: flex; flex-direction: column; gap: 8px; }
+    .bar { flex: 1; min-height: 0; display: grid; grid-template-columns: 7ch repeat(16, 1fr); grid-template-rows: repeat(5, 1fr); gap: 2px; }
+    .bar .lab { display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 11px; color: var(--c); white-space: nowrap; }
+    [data-v="crash"] { --c: var(--x); } [data-v="ride"] { --c: var(--h); } [data-v="ghost"] { --c: #FF8FA0; } [data-v="snare"] { --c: var(--s); } [data-v="kick"] { --c: var(--k); }
+    .amen .cell { min-width: 0; min-height: 0; padding: 0; border-radius: 1px; border-color: color-mix(in srgb, var(--c) 16%, transparent); background: none; }
+    .amen .cell.beat { border-left-color: color-mix(in srgb, var(--c) 55%, transparent); }
+    .amen .cell.on { background: color-mix(in srgb, var(--c) 60%, transparent); border-color: var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 35%, transparent); }
+    .amen .cell.now { background: color-mix(in srgb, var(--c) 14%, transparent); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+    .amen .cell.on.now { background: #fff; box-shadow: 0 0 18px 3px var(--c); }
+    /* the orbit: one ring per bar, turning under a playhead */
+    #orbWrap { flex: 1; min-height: 200px; position: relative; }
+    #orbCv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    .tools .grp { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    /* the timeline: one slider from 1969 to breakcore */
+    #v-time { gap: 10px; }
+    #eraCard { display: grid; grid-template-columns: auto 1fr; gap: 4px 28px; align-items: center; }
+    #eraYear { grid-row: 1 / 4; font-size: clamp(54px, 13vw, 132px); font-weight: 700; line-height: 1; color: var(--hi); letter-spacing: .02em; text-shadow: 0 0 28px rgb(57 255 122 / .45); font-variant-numeric: tabular-nums; }
+    #eraName { margin: 0; font-size: clamp(16px, 2.4vw, 26px); color: var(--accent); letter-spacing: .14em; text-transform: uppercase; }
+    #eraText { margin: 0; max-width: 62ch; color: var(--text); font-size: clamp(13px, 1.3vw, 15px); line-height: 1.55; }
+    #eraStats { margin: 0; color: var(--dim); } #eraStats b { color: var(--hi); font-weight: 400; }
+    #eraCv { flex: 1; min-height: 70px; width: 100%; border: 1px solid rgb(255 255 255 / .12); background: rgb(5 8 6 / .55); }
+    #eraRail { display: flex; flex-direction: column; gap: 6px; }
+    .amen #eraR { width: 100%; height: 28px; margin: 0; }
+    #eraStops { display: flex; justify-content: space-between; gap: 4px; }
+    .amen #eraStops button { flex: 1 1 0; min-width: 0; padding: 4px 2px; text-align: center; line-height: 1.3; }
+    #eraStops button span { display: block; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #eraStops button[aria-pressed="true"] span { color: inherit; }
+    .cover { position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; background: rgb(5 8 6 / .86); }
+    .cover[hidden] { display: none; }
+    .cover h2 { margin: 0; font-size: clamp(30px, 7vw, 64px); letter-spacing: .2em; color: var(--hi); }
+    .cover p { margin: 0; max-width: 36em; color: var(--text); font-size: clamp(14px, 1.6vw, 17px); line-height: 1.6; }
+    .cover .big { font-size: clamp(16px, 2vw, 20px); padding: 12px 26px; min-height: 48px; border-color: var(--accent); background: var(--accent); color: #050806; border-radius: 999px; }
+    .cover .big:hover { color: #050806; filter: brightness(1.15); }
+    /* the crew: four of the swarm play along. Each wears its drum's colour */
+    .amen .swarm-intro-badge { display: none; }
+    .amen .swarm-intro-cursor[data-kind="robot"], .amen .swarm-intro-box[data-kind="robot"] { --swarm-intro-fg: #39FF7A; }
+    .amen .swarm-intro-cursor[data-kind="wizard"], .amen .swarm-intro-box[data-kind="wizard"] { --swarm-intro-fg: #FFE27A; }
+    .amen .swarm-intro-cursor[data-kind="ninja"], .amen .swarm-intro-box[data-kind="ninja"] { --swarm-intro-fg: #7FE9FF; }
+    .amen .swarm-intro-cursor[data-kind="samurai"], .amen .swarm-intro-box[data-kind="samurai"] { --swarm-intro-fg: #C7A6FF; }
+    #dummy { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; } #dummy .tgt { display: block; width: 2px; height: 2px; }
+    .view { overflow-y: auto; }
+    @media (max-width: 700px) {
+      body.amen { font-size: 12px; }
+      .a-top { padding: 8px 8px 4px; gap: 6px 6px; } .a-top h1 { font-size: 15px; margin-right: 2px; }
+      .amen button, .amen .filebtn, .fx summary { padding: 3px 7px; } #views button { padding: 3px 6px; }
+      .amen input[type=range] { width: 84px; } .amen select { max-width: 11ch; } .filebtn .w { display: none; }
+      #status { padding: 0 8px 4px; font-size: 11px; min-height: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .view { padding: 0 8px 8px; gap: 6px; } .view .cap { display: none; } .tools { gap: 5px; }
+      #pat { gap: 3px; } .slot .key { display: none; } #srcCv { height: 48px; }
+      #edit { gap: 5px 8px; } #edit.idle, #edWho, #edit .word { display: none; } #edit .val { min-width: 6ch; }
+      .bar { grid-template-columns: 2.4ch repeat(16, 1fr); gap: 1px; } .bar .lab { font-size: 9px; padding-right: 3px; } .bar .lab span { display: none; } #drum { gap: 6px; }
+      #eraCard { grid-template-columns: 1fr; } #eraYear { grid-row: auto; font-size: 46px; }
+      #eraStops button span { font-size: 9px; white-space: normal; line-height: 1.15; }
+      .fx .panel { min-width: 0; width: min(330px, calc(100vw - 16px)); position: fixed; left: 8px; top: auto; }
+    }
+  </style>
+</head>
+<body class="amen war">
+  <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
+  <header class="a-top">
+    <h1>AMEN</h1>
+    <span id="views" role="group" aria-label="Ways to look at the break"></span>
+    <button type="button" id="playBtn">▶ play</button>
+    <label>tempo <input type="range" id="bpmR" min="70" max="240" value="136" aria-label="Tempo"> <input type="number" id="bpm" min="70" max="240" value="136" aria-label="Tempo in beats per minute"></label>
+    <span class="grp"><select id="breakSel" aria-label="Which break to use"></select> <label class="filebtn" title="Add your own break files (they stay in your browser)">+<span class="w">add</span><input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.flac,.ogg" multiple aria-label="Add your own break files"></label></span>
+    <details class="fx" id="fx">
+      <summary>sound</summary>
+      <div class="panel">
+        <label for="pitchR">pitch</label><input type="range" id="pitchR" min="-12" max="12" value="0"><output id="pitchO">0 st</output>
+        <label class="wide"><input type="checkbox" id="vari" checked> pitch follows tempo (speed it up and it goes higher, like a record)</label>
+        <label for="driveR">drive</label><input type="range" id="driveR" min="0" max="100" value="0"><output id="driveO">off</output>
+        <label for="crushR">crush</label><input type="range" id="crushR" min="0" max="12" value="0"><output id="crushO">off</output>
+        <label for="cutR">filter</label><input type="range" id="cutR" min="0" max="100" value="100"><output id="cutO">open</output>
+        <span>length</span><span class="grp" id="barsG" role="group" aria-label="How many bars long your break file is"></span><output id="barsO">4 bars</output>
+      </div>
+    </details>
+    <button type="button" id="swarmBtn" aria-pressed="true" title="Four of the swarm play along: the robot takes the kicks, the wizard the snares, the ninja the ride, and the samurai anything that's been cut up">swarm</button>
+    <span class="site-menu-slot" data-here="amen"></span>
+  </header>
+  <p id="status" aria-live="polite"></p>
+  <main id="stage">
+    <section class="view" id="v-chop" aria-label="Chop shop">
+      <p class="cap">the break as played · <i class="k">kick</i> <i class="s">snare</i> <i class="h">ride</i> · tap a slice to hear it</p>
+      <canvas id="srcCv" role="img" aria-label="Waveform of the four-bar break, in 32 slices"></canvas>
+      <div id="tools">
+        <p class="cap">the order it plays in now · one row per bar · drag a slot onto another to swap them</p>
+        <button type="button" id="tJungle" title="Re-cut the break the way jungle does: borrowed bars, repeats, a snare rush">junglize</button>
+        <button type="button" id="tShuffle" title="Shuffle the slices inside each bar">shuffle</button>
+        <button type="button" id="tUndo" disabled>undo</button>
+        <button type="button" id="tReset">reset</button>
+      </div>
+      <div id="pat" role="group" aria-label="The pattern: 32 slots, 4 bars of 8. Arrow keys move, Alt plus an arrow key moves the slot itself"></div>
+      <div id="edit" role="group" aria-label="Edit the selected slot">
+        <span id="edWho">tap a slot to edit it</span>
+        <span class="grp"><button type="button" id="edPrev" aria-label="Use the previous slice">◀</button><span class="val" id="edSrc">slice –</span><button type="button" id="edNext" aria-label="Use the next slice">▶</button></span>
+        <button type="button" id="edRev" aria-pressed="false">reverse</button>
+        <span class="grp" id="edRep" role="group" aria-label="Stutter: how many times the slice is hit in its slot"><span class="word">stutter</span></span>
+        <span class="grp"><button type="button" id="edDn" aria-label="Pitch down a semitone">−</button><span class="val" id="edPitch">pitch 0</span><button type="button" id="edUp" aria-label="Pitch up a semitone">+</button></span>
+        <button type="button" id="edMute" aria-pressed="false">mute</button>
+        <button type="button" id="edReset">reset slot</button>
+      </div>
+    </section>
+    <section class="view" id="v-drum" aria-label="Drummer" hidden>
+      <div class="tools">
+        <p class="cap">the same four bars, hit by hit · tap a square to add or remove a hit · the other views play what you write here</p>
+        <button type="button" id="dAmen">the amen</button>
+        <button type="button" id="dHalf" title="Stretch bars 1 and 2 over all four: the snare drops to beat 3">halftime</button>
+        <button type="button" id="dDouble" title="Squeeze all four bars into two, twice">double</button>
+        <button type="button" id="dLeft" aria-label="Shift every hit one step earlier">◀ shift</button>
+        <button type="button" id="dRight" aria-label="Shift every hit one step later">shift ▶</button>
+        <button type="button" id="dFill" title="A new fill in bar 4">fill</button>
+        <button type="button" id="dClear">clear</button>
+        <button type="button" id="dOrig" hidden>use the recording again</button>
+      </div>
+      <div id="drum" role="group" aria-label="The drum grid: 4 bars of 16 steps, 5 drums. Arrow keys move, Enter or Space toggles a hit"></div>
+    </section>
+    <section class="view" id="v-orbit" aria-label="Orbit" hidden>
+      <div class="tools">
+        <p class="cap">one ring per bar, bar 1 outside · drag a ring to turn it against the others · drag the middle to scrub by hand</p>
+        <span class="grp" id="oBars" role="group" aria-label="Turn a bar by one slice"></span>
+        <span class="grp" id="oSpin" role="group" aria-label="Spin speed">spin</span>
+        <button type="button" id="oDir" aria-pressed="false">backwards</button>
+        <button type="button" id="oReset">reset</button>
+      </div>
+      <div id="orbWrap"><canvas id="orbCv" role="img" aria-label="The break as four rings of eight slices with a sweeping playhead"></canvas></div>
+    </section>
+    <section class="view" id="v-time" aria-label="Timeline" hidden>
+      <div class="tools">
+        <p class="cap">one break, thirty-odd years · drag the slider and hear what each scene did to it</p>
+        <button type="button" id="eTweak">tweak this cut in the chop view →</button>
+      </div>
+      <div id="eraCard" aria-live="polite">
+        <div id="eraYear">1969</div>
+        <h2 id="eraName">the original</h2>
+        <p id="eraText"></p>
+        <p id="eraStats"></p>
+      </div>
+      <canvas id="eraCv" role="img" aria-label="The current cut: 32 slices in the order they play"></canvas>
+      <div id="eraRail">
+        <input type="range" id="eraR" min="0" max="500" value="0" aria-label="Move through time, from 1969 to breakcore">
+        <div id="eraStops" role="group" aria-label="Jump to an era"></div>
+      </div>
+    </section>
+  </main>
+  <div id="dummy" aria-hidden="true"><span class="tgt"></span></div>
+
+  <div class="cover" id="startCover">
+    <h2>AMEN</h2>
+    <p>Four bars of drums from 1969 that became the backbone of jungle and drum &amp; bass. Here they are in 32 slices: see the break, then chop it, flip it and speed it up.</p>
+    <button type="button" class="big" id="start">▶ play the break</button>
+    <p>The drums on this page are synthesized in your browser. There is no recording.</p>
+    <p class="dropzone"><b>Got your own Amen breaks?</b> Drop the audio files anywhere on this page.<br>They play in your browser and are never uploaded.</p>
+  </div>
+  <div class="cover" id="dropCover" hidden><p class="dropzone">drop your breaks to load them</p></div>
+
+  <script>window.MODE = "normal"; /* motion: the visitor's choice from the résumé page ("play it anyway" / "without animation") wins over the device setting */ window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })();</script>
+  <script src="assets/matrix.js"></script>
+  <script src="assets/menu.js"></script>
+  <script src="assets/swarm-intro.js"></script>
+  <script src="assets/samurai.js"></script>
+  <script src="assets/robot.js"></script>
+  <script src="assets/wizard.js"></script>
+  <script src="assets/ninja.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var SR = 44100, STEPS = 64, SLOTS = 32, PK = 36, VOICES = ["crash", "ride", "ghost", "snare", "kick"];
+      var GAIN = { kick: .85, snare: 1, ghost: 1.25, ride: .85, crash: .7 };
+      var COL = { k: "#39FF7A", s: "#FFE27A", h: "#7FE9FF", x: "#C7A6FF" };
+      function say(html) { $("status").innerHTML = html; }
+      function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+
+      // ---------- the drums: five one-shots made with maths (sine sweeps, tuned partials, filtered noise) ----------
+      function synthKit(sr) {
+        var r = rng(1969), kit = {}, i, t, n, lp, hp, TAU = Math.PI * 2;
+        function buf(sec) { return new Float32Array(Math.round(sec * sr)); }
+        var k = buf(.34), ph = 0;                                       // kick: a short, boxy thump with a click on the front
+        for (i = 0; i < k.length; i++) { t = i / sr; ph += TAU * (54 + 118 * Math.exp(-t / .026)) / sr; k[i] = Math.tanh(1.7 * Math.sin(ph) * Math.exp(-t / .062)) * .8 + (r() * 2 - 1) * Math.exp(-t / .003) * .3; }
+        kit.kick = k;
+        var s = buf(.32), g = buf(.14), p1 = 0, p2 = 0; lp = 0;         // snare: a high, ringy shell under bright wires
+        for (i = 0; i < s.length; i++) {
+          t = i / sr; p1 += TAU * (222 + 70 * Math.exp(-t / .008)) / sr; p2 += TAU * 371 / sr; n = r() * 2 - 1; lp += (n - lp) * .22; hp = n - lp;
+          var body = Math.sin(p1) * .6 * Math.exp(-t / .075) + Math.sin(p2) * .28 * Math.exp(-t / .05), wires = (hp * .8 + n * .2) * Math.exp(-t / .09) * .85;
+          s[i] = Math.tanh((body + wires) * 1.3) * .8;
+          if (i < g.length) g[i] = (body * .5 + wires) * Math.exp(-t / .03) * .3;                     // the ghost note: a soft, short tap
+        }
+        kit.snare = s; kit.ghost = g;
+        function metal(sec, freqs, ping, tail, bright) {                // cymbals: inharmonic partials plus noise
+          var o = buf(sec), phs = freqs.map(function () { return r() * TAU; }), l2 = 0;
+          for (var j = 0; j < o.length; j++) {
+            var tt = j / sr, v = 0; for (var q = 0; q < freqs.length; q++) v += Math.sin(TAU * freqs[q] * tt + phs[q]);
+            var nn = r() * 2 - 1; l2 += (nn - l2) * .45; var h2 = nn - l2;
+            o[j] = (v / freqs.length * (1 - bright) + h2 * bright) * (Math.exp(-tt / tail) * .6 + Math.exp(-tt / ping) * .5);
+          }
+          return o;
+        }
+        kit.ride = metal(.42, [3120, 4270, 5330, 6480, 7890, 9530], .012, .11, .45);
+        kit.crash = metal(1.5, [2210, 3170, 4030, 4890, 6120, 7350, 8800], .03, .42, .7);
+        return kit;
+      }
+
+      // ---------- the beat: Gregory Coleman's four bars on a 16th-note grid (velocity 0..1; 0 = no hit) ----------
+      function amenGrid() {
+        var g = {}, s; VOICES.forEach(function (v) { g[v] = new Array(STEPS).fill(0); });
+        function put(v, list, vel) { list.forEach(function (x) { g[v][x] = vel; }); }
+        put("kick", [0, 10, 16, 26, 32, 42, 58], 1); put("kick", [2, 11, 18, 27, 34, 50, 51], .88);
+        put("snare", [4, 12, 20, 28, 36, 46, 54, 62], 1);
+        put("ghost", [7, 9, 15, 23, 25, 31, 39, 41, 49, 57], 1);
+        for (s = 0; s < STEPS; s += 2) if (s !== 58) g.ride[s] = s % 4 ? .6 : .9;
+        g.crash[58] = 1;
+        return g;
+      }
+      // mix a grid down to a loop. The off-16ths sit a touch late (he swings); a small room and some tape squash glue it.
+      function renderLoop(kit, grid, sr, bpm, dry) {
+        var step = 15 / bpm, n = Math.round(STEPS * step * sr), out = new Float32Array(n), r = rng(7), i;
+        VOICES.forEach(function (v) {
+          var one = kit[v]; if (!one) return;
+          for (var s = 0; s < STEPS; s++) {
+            var vel = grid[v][s]; if (!vel) continue;
+            var at = Math.round((s * step + (s % 2 && !dry ? step * .09 : 0)) * sr), gain = dry ? vel : vel * (.93 + r() * .14) * GAIN[v];
+            for (var j = 0; j < one.length; j++) out[(at + j) % n] += one[j] * gain;
+          }
+        });
+        if (!dry) {
+          var combs = [1116, 1277, 1422, 1557].map(function (d) { return { b: new Float32Array(Math.round(d * sr / 44100)), i: 0 }; }), wet = new Float32Array(n), lp = 0;
+          for (var pass = 0; pass < 2; pass++) for (i = 0; i < n; i++) {     // twice round, so the room's tail wraps into the start of the loop
+            var acc = 0; for (var c = 0; c < 4; c++) { var cb = combs[c], y = cb.b[cb.i]; cb.b[cb.i] = out[i] + y * .62; cb.i = (cb.i + 1) % cb.b.length; acc += y; }
+            wet[i] = acc * .25;
+          }
+          for (i = 0; i < n; i++) { var x = Math.tanh((out[i] + wet[i] * .16) * 1.25); lp += (x - lp) * .78; out[i] = lp + (r() * 2 - 1) * .0025; }
+        }
+        var peak = 0; for (i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
+        if (peak > 0) for (i = 0; i < n; i++) out[i] *= .92 / peak;
+        return out;
+      }
+
+      // ---------- a break: the loop, what its slices look like, and what kind of drum each one mostly is ----------
+      function analyse(b) {
+        var d = b.data, n = d.length, sl = n / b.slices, peak = 0, i, lo = 0, aLo = 1 - Math.exp(-2 * Math.PI * 170 / b.sr), eMax = 0, e = [], el = [];
+        for (i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+        peak = peak || 1; b.peaks = []; b.cls = [];
+        for (var k = 0; k < b.slices; k++) {
+          var a = Math.floor(k * sl), z = Math.floor((k + 1) * sl), pk = new Float32Array(PK * 2), tot = 0, low = 0;
+          for (i = a; i < z; i++) {
+            var v = d[i], q = Math.min(PK - 1, Math.floor((i - a) / (z - a) * PK));
+            if (v < pk[q * 2]) pk[q * 2] = v; if (v > pk[q * 2 + 1]) pk[q * 2 + 1] = v;
+            lo += (v - lo) * aLo; tot += v * v; low += lo * lo;
+          }
+          for (i = 0; i < PK * 2; i++) pk[i] /= peak;
+          b.peaks.push(pk); e.push(tot); el.push(low); eMax = Math.max(eMax, tot);
+        }
+        for (k = 0; k < b.slices; k++) b.cls.push(el[k] / (e[k] || 1) > .55 ? "k" : e[k] > eMax * .14 ? "s" : "h");
+      }
+      function synthBreak() {
+        var kit = synthKit(SR), bpm = 136, data = renderLoop(kit, S.grid, SR, bpm);
+        var b = { name: "synthesized", data: data, sr: SR, bars: 4, slices: 32, dur: data.length / SR, kit: kit, home: bpm };
+        b.bpm = b.bars * 240 / b.dur; analyse(b); return b;
+      }
+
+      // ---------- your own breaks: a file becomes a loop (leading silence trimmed, length guessed from its duration) ----------
+      function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+      function kitFrom(b) {                                           // one-shots for the drummer view, lifted from the break's own slices
+        var sl = b.data.length / b.slices, first = function (c, fb) { var i = b.cls.indexOf(c); return i < 0 ? fb % b.slices : i; };
+        function take(idx, len, gain) { var a = Math.floor(idx * sl), n = Math.floor(sl * len), o = new Float32Array(n), f = Math.min(n, Math.round(b.sr * .008)); for (var i = 0; i < n; i++) o[i] = (b.data[a + i] || 0) * gain * (i > n - f ? (n - i) / f : 1); return o; }
+        var sn = first("s", 2), k = { kick: take(first("k", 0), 1, 1), snare: take(sn, 1, 1), ghost: take(sn, .5, .35), ride: take(first("h", 3), .5, 1) };
+        k.crash = b.bars >= 4 ? take(29, 2, 1) : k.ride; return k;
+      }
+      function shape(b, bars) { b.bars = bars; b.slices = bars * 8; b.bpm = b.home = bars * 240 / b.dur; analyse(b); if (b.file) b.kit = kitFrom(b); b.buf = null; }
+      function fileBreak(name, ab) {
+        var n = ab.length, ch = ab.numberOfChannels, sr = ab.sampleRate, mono = new Float32Array(n), c, i, peak = 0;
+        for (c = 0; c < ch; c++) { var d = ab.getChannelData(c); for (i = 0; i < n; i++) mono[i] += d[i] / ch; }
+        for (i = 0; i < n; i++) peak = Math.max(peak, Math.abs(mono[i]));
+        if (!peak) throw new Error("it is silent");
+        var a = 0; while (a < n && Math.abs(mono[a]) < peak * .02) a++; a = Math.max(0, a - Math.round(sr * .0005));
+        var len = n - a; if (len / sr < .6) throw new Error("it is too short to be a break"); if (len / sr > 40) throw new Error("it is over 40 seconds: trim it down to just the break first");
+        var out = AC.createBuffer(ch, len, sr); for (c = 0; c < ch; c++) out.getChannelData(c).set(ab.getChannelData(c).subarray(a));
+        var b = { name: name, data: mono.slice(a), sr: sr, abuf: out, dur: len / sr, dry: true, file: true }, best = 4, score = 9;
+        [1, 2, 4, 8].forEach(function (k) { var s2 = Math.abs(Math.log(k * 240 / b.dur / 145)); if (s2 < score) { score = s2; best = k; } });     // the length that puts the tempo nearest 145
+        shape(b, best); b.orig = { data: b.data, abuf: out, dur: b.dur };
+        return b;
+      }
+
+      // ---------- state: tempo, and the pattern (which slice each of the 32 slots plays, and how) ----------
+      function identity() { var p = []; for (var i = 0; i < SLOTS; i++) p.push({ src: i, rev: false, rep: 1, pitch: 0, mute: false }); return p; }
+      var S = { bpm: 136, pitch: 0, vari: true, dir: 1, mul: 1, drive: 0, crush: 16, cutoff: 18000, pattern: identity(), grid: amenGrid() };
+      var B = synthBreak(), breaks = [B], mode = "slices", playing = false, pos = 0, nextT = 0, timer = null, voice = null, evq = [], stats = { slots: 0, voices: 0 };
+
+      // ---------- sound ----------
+      var AC, bus, shaper, lpf, meter, master;
+      function audio() {
+        if (AC) return AC;
+        AC = new (window.AudioContext || window.webkitAudioContext)();
+        var comp = AC.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 6; comp.attack.value = .002;
+        master = AC.createGain(); master.gain.value = .7; comp.connect(master); master.connect(AC.destination);
+        meter = AC.createAnalyser(); meter.fftSize = 1024; master.connect(meter);
+        lpf = AC.createBiquadFilter(); lpf.type = "lowpass"; lpf.frequency.value = S.cutoff; lpf.Q.value = .8; lpf.connect(comp);
+        shaper = AC.createWaveShaper(); shaper.connect(lpf);
+        bus = AC.createGain(); bus.gain.value = .85; bus.connect(shaper);
+        buffers(B); fx();
+        return AC;
+      }
+      // drive is tape-style squash; crush drops the bit depth (12 bits is an old sampler, 6 is a broken one); the filter is a low-pass
+      function fx() {
+        if (!AC) return;
+        var c = null;
+        if (S.drive > 0 || S.crush < 16) {
+          var n = 16385, k = 1 + S.drive * 7, lv = Math.pow(2, S.crush - 1); c = new Float32Array(n);
+          for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1, y = S.drive > 0 ? Math.tanh(k * x) / Math.tanh(k) : x; c[i] = S.crush < 16 ? Math.round(y * lv) / lv : y; }
+        }
+        shaper.curve = c; lpf.frequency.setTargetAtTime(S.cutoff, AC.currentTime, .03); master.gain.setTargetAtTime(.7 / (1 + S.drive * .6), AC.currentTime, .03);   // drive is louder: turn it down to match
+      }
+      function toBuffer(data, sr) { var b = AC.createBuffer(1, data.length, sr); b.getChannelData(0).set(data); return b; }
+      function buffers(b) {
+        if (!AC || b.buf) return;
+        b.buf = b.abuf || toBuffer(b.data, b.sr);
+        b.rbuf = AC.createBuffer(b.buf.numberOfChannels, b.buf.length, b.buf.sampleRate);
+        for (var c = 0; c < b.buf.numberOfChannels; c++) { var f = b.buf.getChannelData(c), o = b.rbuf.getChannelData(c), n = f.length; for (var i = 0; i < n; i++) o[i] = f[n - 1 - i]; }
+        if (!b.kitBuf || b.kitOf !== b.kit) { b.kitOf = b.kit; b.kitBuf = {}; VOICES.forEach(function (v) { if (b.kit[v]) b.kitBuf[v] = toBuffer(b.kit[v], b.sr); }); }
+      }
+      function slotDur() { return 30 / (S.bpm * S.mul); }
+      // with "pitch follows tempo" a faster break is a higher one, like a record sped up; pitch is semitones on top of that
+      function rateFor(p) { return (S.vari ? S.bpm * (mode === "grid" ? 1 : S.mul) / B.bpm : 1) * Math.pow(2, (S.pitch + (p || 0)) / 12); }
+      function endVoice(t) { var v = voice; if (!v) return; voice = null; v.g.gain.setValueAtTime(1, t); v.g.gain.linearRampToValueAtTime(0, t + .003); v.src.stop(t + .02); }
+      function startVoice(idx, rev, rate, t) {
+        var sl = B.dur / B.slices, src = AC.createBufferSource(), g = AC.createGain();
+        src.buffer = rev ? B.rbuf : B.buf; src.playbackRate.value = rate;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .0015);
+        src.connect(g); g.connect(bus); src.start(t, Math.max(0, rev ? B.dur - (idx + 1) * sl : idx * sl));
+        voice = { src: src, g: g, rev: rev, rate: rate, next: rev ? idx - 1 : idx + 1 }; stats.voices++;
+      }
+      // one slot. Slices that follow on from each other (the break played straight) carry on as one unbroken sound;
+      // anything else is a cut: the old slice is faded over 3 ms as the new one starts.
+      function scheduleSlot(i, t) {
+        var p = S.pattern[i], d = slotDur(), rev = p.rev !== (S.dir < 0), rate = rateFor(p.pitch), sl = B.dur / B.slices, src = p.src % B.slices;
+        evq.push({ t: t, slot: i, src: src, mute: p.mute }); stats.slots++;
+        if (p.mute) return endVoice(t);
+        if (voice && p.rep === 1 && voice.rev === rev && voice.rate === rate && voice.next === src && Math.abs(sl / rate - d) < 1e-6) { voice.next += rev ? -1 : 1; return; }
+        var sub = d / p.rep;
+        for (var r = 0; r < p.rep; r++) {
+          endVoice(t + r * sub); startVoice(src, rev, rate, t + r * sub);
+          if (sl / rate < sub - .001) endVoice(t + r * sub + sl / rate);                              // the slice runs out before the slot does
+        }
+      }
+      function hit(v, t, vel) {
+        var b = B.kitBuf[v]; if (!b) return;
+        var src = AC.createBufferSource(), g = AC.createGain(); src.buffer = b; src.playbackRate.value = rateFor(0);
+        g.gain.value = vel * (B.dry ? 1 : GAIN[v]); src.connect(g); g.connect(bus); src.start(t);
+      }
+      function scheduleStep(s, t) {
+        var hits = []; VOICES.forEach(function (v) { var vel = S.grid[v][s]; if (vel) { hit(v, t, vel); hits.push(v); } });
+        evq.push({ t: t, step: s, hits: hits });
+      }
+      function tick() {
+        if (nextT < AC.currentTime) nextT = AC.currentTime + .03;
+        while (nextT < AC.currentTime + .12) {
+          if (mode === "grid") { scheduleStep(pos, nextT); pos = (pos + 1) % STEPS; nextT += 15 / S.bpm; }
+          else { scheduleSlot(pos, nextT); pos = (pos + S.dir + SLOTS) % SLOTS; nextT += slotDur(); }
+        }
+      }
+      function play() { audio(); AC.resume(); if (playing) return; playing = true; nextT = AC.currentTime + .06; timer = setInterval(tick, 25); tick(); $("playBtn").textContent = "❚❚ pause"; }
+      function pause() { if (!playing) return; playing = false; clearInterval(timer); endVoice(AC.currentTime); evq = []; $("playBtn").textContent = "▶ play"; if (VIEW[view].off) VIEW[view].off(); }
+      // one slice, right now, on its own (a tap or a key)
+      function audition(src, rev, pitch, rep) {
+        audio(); AC.resume(); buffers(B);
+        var sl = B.dur / B.slices, rate = rateFor(pitch), len = sl / rate, t = AC.currentTime + .005; rep = rep || 1;
+        for (var r = 0; r < rep; r++) {
+          var s = AC.createBufferSource(), g = AC.createGain(), t0 = t + r * len / rep, t1 = t0 + len / rep;
+          s.buffer = rev ? B.rbuf : B.buf; s.playbackRate.value = rate;
+          g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + .0015); g.gain.setValueAtTime(1, t1); g.gain.linearRampToValueAtTime(0, t1 + .004);
+          s.connect(g); g.connect(bus); s.start(t0, Math.max(0, rev ? B.dur - (src + 1) * sl : src * sl)); s.stop(t1 + .02);
+        }
+      }
+
+      // ---------- drawing ----------
+      function fit(cv) {
+        var r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        var c = cv.getContext("2d"); c.clearRect(0, 0, w, h); return c;
+      }
+      function wave(c, x, y, w, h, idx, rev, color, alpha) {
+        var pk = B.peaks[idx], mid = y + h / 2, bw = Math.max(1, w / PK - 1); c.fillStyle = color; c.globalAlpha = alpha;
+        for (var i = 0; i < PK; i++) { var k = rev ? PK - 1 - i : i, lo = pk[k * 2], hi = pk[k * 2 + 1]; c.fillRect(x + i / PK * w, mid - hi * h / 2, bw, Math.max(1, (hi - lo) * h / 2)); }
+        c.globalAlpha = 1;
+      }
+
+      // ---------- the chop shop ----------
+      var KEYS = "12345678qwertyuiasdfghjkzxcvbnm,", slots = [], srcNow = -1, slotNow = -1, sel = -1;
+      (function build() {
+        for (var i = 0; i < SLOTS; i++) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "slot"; b._i = i;
+          b.innerHTML = '<canvas aria-hidden="true"></canvas><span class="n"></span><span class="key" aria-hidden="true">' + KEYS[i] + '</span><span class="b"></span>'; b.tabIndex = i ? -1 : 0;
+          $("pat").appendChild(b); slots.push(b);
+        }
+      })();
+      function drawSlot(i) {
+        var b = slots[i], p = S.pattern[i], src = p.src % B.slices, cls = B.cls[src], c = fit(b.firstChild);
+        b.dataset.cls = cls; b.children[1].textContent = src + 1;
+        var tags = (p.rev ? "◀ " : "") + (p.rep > 1 ? "×" + p.rep + " " : "") + (p.pitch ? (p.pitch > 0 ? "+" : "") + p.pitch + " " : "") + (p.mute ? "mute" : "");
+        b.children[3].textContent = tags; b.classList.toggle("sel", i === sel);
+        b.setAttribute("aria-label", "Bar " + ((i >> 3) + 1) + ", slot " + (i % 8 + 1) + ": slice " + (src + 1) + (p.rev ? ", reversed" : "") + (p.rep > 1 ? ", stutter " + p.rep : "") + (p.pitch ? ", pitch " + p.pitch : "") + (p.mute ? ", muted" : ""));
+        wave(c, 0, 0, b.firstChild.width, b.firstChild.height, src, p.rev, COL[cls], p.mute ? .15 : .75);
+      }
+      function drawSrc() {
+        var cv = $("srcCv"), c = fit(cv), w = cv.width, h = cv.height, sw = w / B.slices;
+        for (var k = 0; k < B.slices; k++) {
+          if (k === srcNow) { c.fillStyle = COL[B.cls[k]]; c.globalAlpha = .16; c.fillRect(k * sw, 0, sw, h); c.globalAlpha = 1; }
+          wave(c, k * sw + 1, 3, sw - 2, h - 6, k, false, COL[B.cls[k]], k === srcNow ? 1 : .7);
+          c.fillStyle = "rgb(255 255 255 / " + (k % 8 ? .07 : .3) + ")"; c.fillRect(Math.round(k * sw), 0, 1, h);
+        }
+      }
+      function drawAll() { drawSrc(); for (var i = 0; i < SLOTS; i++) drawSlot(i); }
+      function hear(i) { var p = S.pattern[i]; if (!p.mute) audition(p.src % B.slices, p.rev, p.pitch, p.rep); flash(i, p.src % B.slices); }
+      function select(i, quiet) {
+        var old = sel; sel = i; if (old >= 0) drawSlot(old); drawSlot(i);
+        slots.forEach(function (b, k) { b.tabIndex = k === i ? 0 : -1; });
+        editor(); if (!quiet) hear(i);
+      }
+      // the editor shows the selected slot; every change redraws that slot and is heard at once
+      for (var r0 = 1; r0 <= 4; r0++) (function (r) { var b = document.createElement("button"); b.type = "button"; b.textContent = "×" + r; b.onclick = function () { edit(function (p) { p.rep = r; }); }; $("edRep").appendChild(b); })(r0);
+      function editor() {
+        var p = sel >= 0 ? S.pattern[sel] : null;
+        [].forEach.call($("edit").querySelectorAll("button"), function (b) { b.disabled = !p; }); $("edit").classList.toggle("idle", !p);
+        if (!p) return;
+        $("edWho").textContent = "bar " + ((sel >> 3) + 1) + " · slot " + (sel % 8 + 1);
+        $("edSrc").textContent = "slice " + (p.src % B.slices + 1); $("edPitch").textContent = "pitch " + (p.pitch > 0 ? "+" : "") + p.pitch;
+        $("edRev").setAttribute("aria-pressed", p.rev); $("edMute").setAttribute("aria-pressed", p.mute);
+        [].forEach.call($("edRep").querySelectorAll("button"), function (b, k) { b.setAttribute("aria-pressed", k + 1 === p.rep); });
+      }
+      function edit(fn, quiet) { if (sel < 0) return; keep(); fn(S.pattern[sel]); drawSlot(sel); editor(); if (!quiet && !playing) hear(sel); }
+      $("edPrev").onclick = function () { edit(function (p) { p.src = (p.src % B.slices + B.slices - 1) % B.slices; }); };
+      $("edNext").onclick = function () { edit(function (p) { p.src = (p.src + 1) % B.slices; }); };
+      $("edRev").onclick = function () { edit(function (p) { p.rev = !p.rev; }); };
+      $("edDn").onclick = function () { edit(function (p) { p.pitch = Math.max(-12, p.pitch - 1); }); };
+      $("edUp").onclick = function () { edit(function (p) { p.pitch = Math.min(12, p.pitch + 1); }); };
+      $("edMute").onclick = function () { edit(function (p) { p.mute = !p.mute; }, true); };
+      $("edReset").onclick = function () { var i = sel; edit(function (p) { p.src = i; p.rev = false; p.rep = 1; p.pitch = 0; p.mute = false; }); };
+      function swap(a, b) { var t = S.pattern[a]; S.pattern[a] = S.pattern[b]; S.pattern[b] = t; drawSlot(a); drawSlot(b); }
+
+      // ---------- one-press transforms, and undo ----------
+      var undo = [];
+      function keep() { era.cur = -1; undo.push(JSON.stringify(S.pattern)); if (undo.length > 40) undo.shift(); $("tUndo").disabled = false; }
+      function setPattern(p) { S.pattern = p; if (sel >= SLOTS) sel = -1; for (var i = 0; i < SLOTS; i++) drawSlot(i); editor(); }
+      function slotOf(src, rep, pitch, rev) { return { src: src, rev: !!rev, rep: rep || 1, pitch: pitch || 0, mute: false }; }
+      function pick(cls) { var l = []; B.cls.forEach(function (c, k) { if (c === cls) l.push(k); }); return l.length ? l[Math.random() * l.length | 0] : Math.random() * B.slices | 0; }
+      // jungle's moves: borrow the same beat from another bar (kicks and snares stay where the ear wants them), repeat the
+      // first half of a bar, rush the snare into the turnaround, and suck one slice backwards before a downbeat
+      function junglize() {
+        var P = identity(), r = Math.random, i, k;
+        for (i = 0; i < SLOTS; i++) if (r() < .4) P[i].src = ((r() * 4 | 0) * 8 + i % 8) % B.slices;
+        for (var bar = 0; bar < 4; bar++) if (r() < .5) for (k = 0; k < 3; k++) P[bar * 8 + 4 + k] = slotOf(P[bar * 8 + k].src);
+        [1, 3].forEach(function (b) { if (b === 3 || r() < .5) { var sn = pick("s"); P[b * 8 + 6] = slotOf(sn, 2); P[b * 8 + 7] = slotOf(sn, 4, 2); } });
+        var back = [7, 23][r() * 2 | 0]; P[back] = slotOf(pick("s"), 1, 0, true);
+        var gh = (r() * 4 | 0) * 8 + 3; P[gh].rep = 2;
+        return P;
+      }
+      function shuffle() { var P = JSON.parse(JSON.stringify(S.pattern)); for (var bar = 0; bar < 4; bar++) for (var i = 7; i > 0; i--) { var j = Math.random() * (i + 1) | 0, t = P[bar * 8 + i]; P[bar * 8 + i] = P[bar * 8 + j]; P[bar * 8 + j] = t; } return P; }
+      $("tJungle").onclick = function () { keep(); setPattern(junglize()); var up = S.bpm < 150; if (up) setBpm(165); say("<b>junglized</b>" + (up ? " · tempo up to <b>165</b>" : "") + " · press it again for another cut, or <b>undo</b>"); };
+      $("tShuffle").onclick = function () { keep(); setPattern(shuffle()); say("<b>shuffled</b> inside each bar · <b>undo</b> takes it back"); };
+      $("tReset").onclick = function () { keep(); setPattern(identity()); say("back to the break <b>as played</b>"); };
+      function unDo() { if (!undo.length) return; era.cur = -1; if (voice) voice.next = -99; setPattern(JSON.parse(undo.pop())); if (view !== "chop") VIEW[view].draw(); $("tUndo").disabled = !undo.length; say("undone"); }
+      $("tUndo").onclick = unDo;
+
+      // tap: select and hear. Drag a slot onto another: swap them. Drag a slice down from the top strip: put it in that slot.
+      var drag = null, ghost = null;
+      function slotAt(x, y) { var el = document.elementFromPoint(x, y); el = el && el.closest ? el.closest(".slot") : null; return el ? el._i : -1; }
+      function over(i) { slots.forEach(function (b, k) { b.classList.toggle("over", k === i); }); }
+      $("pat").addEventListener("pointerdown", function (e) { var b = e.target.closest(".slot"); if (b && e.button === 0) drag = { from: b._i, x: e.clientX, y: e.clientY, label: "slot " + (b._i + 1) }; });
+      $("srcCv").addEventListener("pointerdown", function (e) {
+        var r = this.getBoundingClientRect(), k = Math.max(0, Math.min(B.slices - 1, Math.floor((e.clientX - r.left) / r.width * B.slices)));
+        audition(k, false, 0); flash(-1, k); drag = { slice: k, x: e.clientX, y: e.clientY, label: "slice " + (k + 1) };
+      });
+      addEventListener("pointermove", function (e) {
+        if (!drag) return;
+        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+        if (!drag.moved) { drag.moved = true; ghost = document.createElement("div"); ghost.id = "ghost"; ghost.textContent = drag.label; document.body.appendChild(ghost); if (drag.from !== undefined) slots[drag.from].classList.add("drag"); }
+        ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px"; over(slotAt(e.clientX, e.clientY));
+      });
+      function drop(e) {
+        if (!drag) return; var d = drag; drag = null; over(-1);
+        if (!d.moved) return;
+        ghost.remove(); if (d.from !== undefined) slots[d.from].classList.remove("drag");
+        var to = e.type === "pointerup" ? slotAt(e.clientX, e.clientY) : -1; if (to < 0) return;
+        if (to === d.from) return; keep();
+        if (d.slice !== undefined) S.pattern[to].src = d.slice; else swap(d.from, to);
+        select(to, playing);
+      }
+      addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+      $("pat").addEventListener("click", function (e) { var b = e.target.closest(".slot"); if (b) select(b._i); });
+      $("pat").addEventListener("keydown", function (e) {
+        var b = e.target.closest(".slot"), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key]; if (!b || !step) return;
+        var to = b._i + step; if (to < 0 || to >= SLOTS) return; e.preventDefault();
+        if (e.altKey) { keep(); swap(b._i, to); }
+        select(to, true); slots[to].focus();
+      });
+      var flashT = 0;
+      function flash(slot, src) {
+        if (slotNow >= 0) slots[slotNow].classList.remove("now"); slotNow = slot; if (slot >= 0) slots[slot].classList.add("now");
+        if (src !== srcNow) { srcNow = src; drawSrc(); }
+        clearTimeout(flashT); if (!playing) flashT = setTimeout(function () { flash(-1, -1); }, 260);
+      }
+
+      // ---------- the drummer ----------
+      var cells = {}, dCur = [4, 0], stepNow = -1, LABEL = { crash: "crash", ride: "ride", ghost: "ghost", snare: "snare", kick: "kick" }, renderT = 0;
+      (function build() {
+        VOICES.forEach(function (v) { cells[v] = []; });
+        for (var bar = 0; bar < 4; bar++) {
+          var box = document.createElement("div"); box.className = "bar";
+          VOICES.forEach(function (v, li) {
+            var lab = document.createElement("div"); lab.className = "lab"; lab.dataset.v = v; lab.innerHTML = v[0].toUpperCase() + "<span>" + v.slice(1) + "</span>"; lab.style.gridArea = (li + 1) + " / 1"; box.appendChild(lab);
+            for (var k = 0; k < 16; k++) {
+              var c = document.createElement("button"); c.type = "button"; c.className = "cell" + (k % 4 ? "" : " beat"); c.dataset.v = v; c._v = v; c._s = bar * 16 + k; c._l = li; c.tabIndex = -1;
+              c.style.gridArea = (li + 1) + " / " + (k + 2); box.appendChild(c); cells[v].push(c);
+            }
+          });
+          $("drum").appendChild(box);
+        }
+        cells.kick[0].tabIndex = 0;
+      })();
+      function drawCell(v, s) { var c = cells[v][s], on = S.grid[v][s] > 0; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on); c.setAttribute("aria-label", LABEL[v] + ", bar " + ((s >> 4) + 1) + ", step " + (s % 16 + 1)); }
+      function drawGrid() { VOICES.forEach(function (v) { for (var s = 0; s < STEPS; s++) drawCell(v, s); }); }
+      function velFor(v, s) { return v === "ride" ? (s % 4 ? .6 : .9) : 1; }
+      // any change to the grid is mixed down again a moment later, so the slices (and every other view) follow it
+      function gridChanged() { clearTimeout(renderT); renderT = setTimeout(rerender, 160); }
+      function rerender() {
+        B.data = renderLoop(B.kit, S.grid, B.sr, B.home, B.dry); B.custom = true; B.abuf = null; B.bars = 4; B.slices = 32; B.dur = B.data.length / B.sr; B.bpm = 960 / B.dur; analyse(B);
+        B.buf = null; buffers(B); if (voice) voice.next = -99; $("dOrig").hidden = !B.orig; breakUi();
+        if (view !== "drum") VIEW[view].draw();
+      }
+      function setGrid(g) { S.grid = g; drawGrid(); gridChanged(); }
+      $("drum").addEventListener("click", function (e) {
+        var c = e.target.closest(".cell"); if (!c) return;
+        var on = !S.grid[c._v][c._s]; S.grid[c._v][c._s] = on ? velFor(c._v, c._s) : 0; drawCell(c._v, c._s); gridChanged();
+        focusCell(c, true); if (on && !playing) { audio(); AC.resume(); hit(c._v, AC.currentTime + .005, 1); }
+      });
+      function focusCell(c, quiet) { cells[VOICES[dCur[0]]][dCur[1]].tabIndex = -1; dCur = [c._l, c._s]; c.tabIndex = 0; if (!quiet) c.focus(); }
+      $("drum").addEventListener("keydown", function (e) {
+        var c = e.target.closest(".cell"), d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (!c || !d) return;
+        var l = c._l + d[0], st = c._s + d[1];
+        if (l < 0) { l = 4; st -= 16; } else if (l > 4) { l = 0; st += 16; }                       // off the top or bottom of a bar: into the next bar
+        if (st < 0 || st >= STEPS) return; e.preventDefault(); focusCell(cells[VOICES[l]][st]);
+      });
+      function mapGrid(fn) { var g = {}; VOICES.forEach(function (v) { g[v] = new Array(STEPS).fill(0); for (var s = 0; s < STEPS; s++) if (S.grid[v][s]) { var to = fn(s, v); (to instanceof Array ? to : [to]).forEach(function (t) { if (t >= 0 && t < STEPS) g[v][t] = Math.max(g[v][t], S.grid[v][s]); }); } }); return g; }
+      $("dAmen").onclick = function () { setGrid(amenGrid()); say("<b>the amen</b>, as Gregory Coleman played it"); };
+      $("dClear").onclick = function () { setGrid(mapGrid(function () { return -1; })); say("cleared · tap squares to write your own break"); };
+      $("dHalf").onclick = function () { setGrid(mapGrid(function (s) { return s < 32 ? s * 2 : -1; })); say("<b>halftime</b>: bars 1 and 2 stretched over all four"); };
+      $("dDouble").onclick = function () { setGrid(mapGrid(function (s) { return [s >> 1, 32 + (s >> 1)]; })); say("<b>double time</b>: all four bars squeezed into two, twice"); };
+      $("dLeft").onclick = function () { setGrid(mapGrid(function (s) { return (s + STEPS - 1) % STEPS; })); say("every hit one step <b>earlier</b>"); };
+      $("dRight").onclick = function () { setGrid(mapGrid(function (s) { return (s + 1) % STEPS; })); say("every hit one step <b>later</b>"); };
+      $("dFill").onclick = function () {
+        var g = mapGrid(function (s) { return s; }), r = Math.random, s;
+        for (s = 48; s < 64; s++) { g.kick[s] = g.snare[s] = g.ghost[s] = g.crash[s] = 0; g.ride[s] = s % 2 ? 0 : velFor("ride", s); }
+        g.kick[48] = 1; if (r() < .6) g.kick[50 + (r() * 2 | 0)] = .88; g.snare[52] = 1;
+        for (s = 54; s < 64; s++) { var x = r(); if (s >= 60 && x < .75) g.snare[s] = 1; else if (x < .3) g.ghost[s] = 1; else if (x < .45) g.snare[s] = 1; else if (x < .58) g.kick[s] = .88; }
+        if (r() < .5) { g.crash[58] = 1; g.ride[58] = 0; }
+        setGrid(g); say("a new <b>fill</b> in bar 4 · press again for another");
+      };
+      function showStep(e) {
+        var s = e.step; if (stepNow >= 0) VOICES.forEach(function (v) { cells[v][stepNow].classList.remove("now"); });
+        stepNow = s; if (s >= 0) VOICES.forEach(function (v) { cells[v][s].classList.add("now"); });
+      }
+
+      // ---------- the orbit ----------
+      var orb = { cv: $("orbCv"), res: [0, 0, 0, 0], drag: null, last: null, scrub: null, pulse: 0 }, TAU = Math.PI * 2;
+      function rotateBar(b, k) { var o = b * 8, old = S.pattern.slice(o, o + 8); for (var j = 0; j < 8; j++) S.pattern[o + j] = old[((j - k) % 8 + 8) % 8]; }
+      function orbGeo() {
+        var r = orb.cv.getBoundingClientRect(), R = Math.max(40, Math.min(r.width, r.height) / 2 - 6), hub = R * .24;
+        return { left: r.left, top: r.top, w: r.width, h: r.height, cx: r.width / 2, cy: r.height / 2, R: R, hub: hub, rw: (R - hub) / 4 };
+      }
+      function orbAt(e) {
+        var g = orbGeo(), dx = e.clientX - g.left - g.cx, dy = e.clientY - g.top - g.cy, d = Math.hypot(dx, dy), a = Math.atan2(dx, -dy); if (a < 0) a += TAU;
+        return { a: a, ring: d < g.hub ? -1 : d > g.R + 10 ? -2 : Math.min(3, Math.max(0, Math.floor((g.R - d) / g.rw))) };
+      }
+      function wrap(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+      // where the playhead is, in slots (0..32), between the scheduler's slot starts
+      function headPos() {
+        if (orb.scrub) return orb.scrub.total;
+        var l = orb.last; if (!l || !playing || !AC) return pos;
+        var f = Math.max(0, Math.min(1, (AC.currentTime - l.t) / slotDur())); if (window.MOTION === false) f = 0;
+        return S.dir > 0 ? l.slot + f : l.slot + 1 - f;
+      }
+      function drawOrbit() {
+        var g = orbGeo(), d = Math.min(2, devicePixelRatio || 1), c = fit(orb.cv), head = ((headPos() % SLOTS) + SLOTS) % SLOTS, hb = Math.floor(head / 8) % 4, hj = Math.floor(head) % 8;
+        c.setTransform(d, 0, 0, d, 0, 0); c.lineCap = "butt";
+        for (var b = 0; b < 4; b++) {
+          var r1 = g.R - b * g.rw, mid = r1 - g.rw / 2, off = orb.res[b] / 8 * TAU, live = b === hb;
+          c.strokeStyle = "rgb(255 255 255 / .1)"; c.lineWidth = 1; c.beginPath(); c.arc(g.cx, g.cy, r1, 0, TAU); c.stroke();
+          for (var j = 0; j < 8; j++) {
+            var p = S.pattern[b * 8 + j], src = p.src % B.slices, pk = B.peaks[src], col = COL[B.cls[src]], a0 = -Math.PI / 2 + j / 8 * TAU + off;
+            if (live && j === hj) { c.fillStyle = col; c.globalAlpha = .2; c.beginPath(); c.arc(g.cx, g.cy, r1, a0, a0 + TAU / 8); c.arc(g.cx, g.cy, r1 - g.rw, a0 + TAU / 8, a0, true); c.fill(); }
+            c.globalAlpha = p.mute ? .12 : live ? 1 : .5; c.strokeStyle = col; c.lineWidth = Math.max(1, mid * TAU / 8 / PK * .62); c.beginPath();
+            for (var k = 0; k < PK; k++) {
+              var q = p.rev ? PK - 1 - k : k, amp = Math.max(-pk[q * 2], pk[q * 2 + 1]) * g.rw * .44 + .6, a = a0 + (k + .5) / PK * TAU / 8, cs = Math.cos(a), sn = Math.sin(a);
+              c.moveTo(g.cx + cs * (mid - amp), g.cy + sn * (mid - amp)); c.lineTo(g.cx + cs * (mid + amp), g.cy + sn * (mid + amp));
+            }
+            c.stroke(); c.globalAlpha = 1;
+            c.strokeStyle = "rgb(255 255 255 / " + (j ? .1 : .35) + ")"; c.lineWidth = 1; c.beginPath(); c.moveTo(g.cx + Math.cos(a0) * (r1 - g.rw), g.cy + Math.sin(a0) * (r1 - g.rw)); c.lineTo(g.cx + Math.cos(a0) * r1, g.cy + Math.sin(a0) * r1); c.stroke();
+          }
+          if (Math.abs(orb.res[b]) > .001 && !(orb.drag && orb.drag.ring === b)) orb.res[b] *= .7; else if (!orb.drag) orb.res[b] = 0;
+        }
+        // the playhead, and the hub
+        var ha = -Math.PI / 2 + (head % 8) / 8 * TAU;
+        c.strokeStyle = "#EAFFE7"; c.lineWidth = 2; c.shadowColor = "#39FF7A"; c.shadowBlur = 10; c.beginPath(); c.moveTo(g.cx + Math.cos(ha) * g.hub, g.cy + Math.sin(ha) * g.hub); c.lineTo(g.cx + Math.cos(ha) * (g.R + 4), g.cy + Math.sin(ha) * (g.R + 4)); c.stroke(); c.shadowBlur = 0;
+        orb.pulse *= .86;
+        c.fillStyle = "rgb(5 8 6 / .85)"; c.strokeStyle = orb.scrub ? "#C7A6FF" : "#39FF7A"; c.lineWidth = 1.5 + orb.pulse * 3; c.beginPath(); c.arc(g.cx, g.cy, g.hub - 4 + orb.pulse * 3, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = "#EAFFE7"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 " + Math.max(11, g.hub * .42) + "px 'JetBrains Mono', monospace"; c.fillText(orb.scrub ? "scrub" : "bar " + (hb + 1), g.cx, g.cy - g.hub * .14);
+        c.fillStyle = "#7DB878"; c.font = Math.max(9, g.hub * .24) + "px 'JetBrains Mono', monospace"; c.fillText(Math.round(S.bpm * S.mul) + " bpm" + (S.dir < 0 ? " ◀" : ""), g.cx, g.cy + g.hub * .34);
+      }
+      // a short grain of the break at the playhead, for scrubbing by hand
+      function grain(total, dirn, speed) {
+        var i = Math.floor(total), p = S.pattern[i], frac = total - i, sl = B.dur / B.slices, src = p.src % B.slices; if (p.mute) return;
+        var at = (p.rev ? src + 1 - frac : src + frac) * sl, fwd = (dirn > 0) !== p.rev, s = AC.createBufferSource(), gn = AC.createGain(), t = AC.currentTime + .004;
+        s.buffer = fwd ? B.buf : B.rbuf; s.playbackRate.value = rateFor(p.pitch) * Math.max(.4, Math.min(2.5, speed));
+        gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(1, t + .008); gn.gain.setValueAtTime(1, t + .07); gn.gain.linearRampToValueAtTime(0, t + .09);
+        s.connect(gn); gn.connect(bus); s.start(t, Math.max(0, Math.min(B.dur - .01, fwd ? at : B.dur - at))); s.stop(t + .1);
+      }
+      orb.cv.addEventListener("pointerdown", function (e) {
+        var h = orbAt(e); if (h.ring === -2 || e.button) return; e.preventDefault(); try { orb.cv.setPointerCapture(e.pointerId); } catch (x) {}
+        if (h.ring === -1) { audio(); AC.resume(); buffers(B); var was = playing; pause(); orb.scrub = { was: was, total: pos, prev: h.a, t: performance.now(), acc: 0 }; }
+        else orb.drag = { ring: h.ring, prev: h.a, total: 0, shift: 0, kept: false };
+        orb.cv.style.cursor = "grabbing"; drawOrbit();
+      });
+      orb.cv.addEventListener("pointermove", function (e) {
+        if (!orb.drag && !orb.scrub) return;
+        var a = orbAt(e).a, sc = orb.scrub, dr = orb.drag;
+        if (dr) {
+          dr.total += wrap(a - dr.prev) / TAU * 8; dr.prev = a; var n = Math.round(dr.total);
+          if (n !== dr.shift) { if (!dr.kept) { keep(); dr.kept = true; } rotateBar(dr.ring, n - dr.shift); dr.shift = n; if (voice) voice.next = -99; }
+          orb.res[dr.ring] = dr.total - n;
+        } else {
+          var dS = wrap(a - sc.prev) / TAU * 8, now = performance.now(); sc.prev = a; sc.total = ((sc.total + dS) % SLOTS + SLOTS) % SLOTS; sc.acc += dS;
+          if (now - sc.t > 38 && Math.abs(sc.acc) > .02) { grain(sc.total, sc.acc, Math.abs(sc.acc) / ((now - sc.t) / 1000) * slotDur()); sc.t = now; sc.acc = 0; }
+        }
+        if (!playing) drawOrbit();
+      });
+      function orbUp() {
+        orb.cv.style.cursor = "";
+        if (orb.drag) { orb.drag = null; if (!playing) ease(); }
+        if (orb.scrub) { var sc = orb.scrub; orb.scrub = null; pos = Math.floor(sc.total) % SLOTS; if (sc.was) play(); else drawOrbit(); }
+      }
+      function ease() { drawOrbit(); if (orb.res.some(function (x) { return Math.abs(x) > .001; })) requestAnimationFrame(ease); }
+      orb.cv.addEventListener("pointerup", orbUp); orb.cv.addEventListener("pointercancel", orbUp);
+      for (var b0 = 0; b0 < 4; b0++) (function (b) {
+        var l = document.createElement("button"), r = document.createElement("button"); l.type = r.type = "button"; l.textContent = "◀"; r.textContent = (b + 1) + " ▶";
+        l.setAttribute("aria-label", "Turn bar " + (b + 1) + " one slice earlier"); r.setAttribute("aria-label", "Turn bar " + (b + 1) + " one slice later");
+        function turn(k) { keep(); rotateBar(b, k); orb.res[b] = -k * .9; if (voice) voice.next = -99; ease(); say("bar <b>" + (b + 1) + "</b> turned one slice " + (k > 0 ? "later" : "earlier") + " · <b>undo</b> is in the chop view" + (TOUCH ? "" : ", or ctrl+z")); }
+        l.onclick = function () { turn(-1); }; r.onclick = function () { turn(1); }; $("oBars").appendChild(l); $("oBars").appendChild(r);
+      })(b0);
+      function setSpin(mul, dir) {
+        if (mul) S.mul = mul; if (dir) S.dir = dir; if (voice) voice.next = -99;
+        [].forEach.call($("oSpin").children, function (b) { b.setAttribute("aria-pressed", +b.dataset.m === S.mul); }); $("oDir").setAttribute("aria-pressed", S.dir < 0);
+        if (view === "orbit" && !playing) drawOrbit();
+      }
+      [[.5, "½×"], [1, "1×"], [2, "2×"]].forEach(function (m) { var b = document.createElement("button"); b.type = "button"; b.textContent = m[1]; b.dataset.m = m[0]; b.onclick = function () { setSpin(m[0]); }; $("oSpin").appendChild(b); });
+      $("oDir").onclick = function () { setSpin(0, -S.dir); say(S.dir < 0 ? "spinning <b>backwards</b>: every slice plays in reverse, last to first" : "spinning <b>forwards</b>"); };
+      $("oReset").onclick = function () { keep(); setPattern(identity()); setSpin(1, 1); drawOrbit(); say("rings lined up again, 1× forwards"); };
+
+      // ---------- the timeline ----------
+      function cut(list) { return function () { return list.map(function (x) { return typeof x === "number" ? slotOf(x) : slotOf(x[0], x[1], x[2], x[3]); }); }; }
+      function seq(fn) { var l = []; for (var i = 0; i < SLOTS; i++) l.push(fn(i)); return l; }
+      function mash() {                                              // the same wreckage every time: stutters, flips and octave jumps
+        var r = rng(303), REP = [1, 1, 2, 2, 3, 4, 4], PIT = [0, 0, 0, 12, -5, 7, 5];
+        return seq(function (i) {
+          if (i % 8 === 7) return [[2, 6, 15, 31][i >> 3], 4, (i >> 3) * 2];
+          return [r() < .5 ? (r() * 4 | 0) * 8 + i % 8 : r() * 32 | 0, REP[r() * REP.length | 0], PIT[r() * PIT.length | 0], r() < .2];
+        });
+      }
+      var ERAS = [
+        { y: "1969", name: "the original", bpm: 136, drive: 0, crush: 16, cutoff: 18000, pat: identity,
+          text: "The Winstons put “Amen, Brother” on a B-side. Partway through, the band drops out and drummer Gregory Coleman plays four bars alone. This is that solo, untouched." },
+        { y: "1986", name: "hip hop", bpm: 100, drive: .1, crush: 12, cutoff: 7000, pat: cut(seq(function (i) { return i % 16; })),
+          text: "Samplers get cheap and a compilation of breaks for DJs puts this one in every crate. Producers slow it right down and loop the first two bars under a rapper." },
+        { y: "1991", name: "hardcore", bpm: 148, drive: .25, crush: 16, cutoff: 15000, pat: cut(seq(function (i) { return i < 16 ? i % 8 : i; })),
+          text: "UK rave producers do the opposite: speed it past 140 and let it run. Played that fast, the whole kit goes up in pitch and the snare starts to crack." },
+        { y: "1994", name: "jungle", bpm: 165, drive: .3, crush: 12, cutoff: 16000,
+          pat: cut([0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 2, 5, 2, 6, [6, 2], 16, 17, 18, 3, 0, 1, 2, [23, 1, 0, true], 5, 5, 6, [6, 2], 29, 30, [31, 2], [31, 4, 2]]),
+          text: "Now it's cut into pieces and put back in a different order: snares doubled up, bars borrowed from each other, a rush into every turnaround, all over sub bass." },
+        { y: "1997", name: "drum & bass", bpm: 174, drive: .45, crush: 16, cutoff: 11000,
+          pat: cut([0, 4, 2, 3, 4, 5, 6, 7, 0, 4, 2, 3, 4, 1, 6, 7, 0, 4, 2, 3, 4, 5, 6, 7, 0, 4, 2, 3, [2, 2], 1, 6, [30, 2]]),
+          text: "The edits turn surgical. Single hits are lifted out and rebuilt into a tight two-step, kick then snare, then filtered, layered and made to sound like machinery." },
+        { y: "2003", name: "breakcore", bpm: 220, drive: .6, crush: 8, cutoff: 18000, pat: cut(mash()),
+          text: "Everything at once. Stutters inside stutters, slices flipped backwards and thrown up an octave, at 200 bpm and beyond. The break is still in there." }
+      ];
+      var era = { cur: 0, x: 0, slot: -1 };
+      function cuts(P) { var n = 0; for (var i = 0; i < SLOTS; i++) { var a = P[i], b = P[(i + SLOTS - 1) % SLOTS]; if (a.rep > 1 || a.rev || a.pitch || a.src !== (b.src + 1) % B.slices) n++; } return n; }
+      function drawEra() {
+        var E = ERAS[era.cur], st = 12 * Math.log(S.bpm / B.bpm) / Math.LN2 + S.pitch, n = cuts(S.pattern);
+        $("eraYear").textContent = E ? E.y : "now"; $("eraName").textContent = E ? E.name : "your own cut";
+        $("eraText").textContent = E ? E.text : "This is the cut you made in the other views. Drag the slider or pick a year to hear what each scene did with the same four bars (undo brings your cut back).";
+        $("eraStats").innerHTML = "<b>" + S.bpm + "</b> bpm · " + (!S.vari ? "" : Math.abs(st) < .05 ? "at the record's <b>own pitch</b> · " : "<b>" + (st > 0 ? "+" : "−") + Math.abs(st).toFixed(1) + "</b> semitones from the record · ") + (n > 1 ? "<b>" + n + "</b> edits" : "played <b>straight</b>");
+        [].forEach.call($("eraStops").children, function (b, k) { b.setAttribute("aria-pressed", k === era.cur); });
+        drawEraStrip();
+      }
+      function drawEraStrip() {
+        var cv = $("eraCv"), c = fit(cv), rowsN = cv.width / Math.min(2, devicePixelRatio || 1) < 700 ? 2 : 1, per = SLOTS / rowsN, sw = cv.width / per, sh = cv.height / rowsN;
+        for (var i = 0; i < SLOTS; i++) {
+          var p = S.pattern[i], src = p.src % B.slices, col = COL[B.cls[src]], x = (i % per) * sw, y = Math.floor(i / per) * sh, on = i === era.slot;
+          if (on) { c.fillStyle = col; c.globalAlpha = .22; c.fillRect(x, y, sw, sh); c.globalAlpha = 1; }
+          for (var r = 0; r < p.rep; r++) wave(c, x + 1 + r * (sw - 2) / p.rep, y + 4, (sw - 2) / p.rep, sh - 8, src, p.rev, p.pitch ? COL.x : col, p.mute ? .12 : on ? 1 : .7);
+          c.fillStyle = "rgb(255 255 255 / " + (i % 8 ? .08 : .32) + ")"; c.fillRect(Math.round(x), y, 1, sh);
+        }
+      }
+      // x runs 0..5. The cut and the grit belong to the nearest era; the tempo slides between neighbours
+      function setEra(x) {
+        x = Math.max(0, Math.min(ERAS.length - 1, x)); var i = Math.round(x), a = ERAS[Math.floor(x)], b = ERAS[Math.ceil(x)], f = x - Math.floor(x);
+        if (i !== era.cur) { keep(); var E = ERAS[i]; S.pattern = E.pat(); if (voice) voice.next = -99; era.cur = i; setFx({ drive: E.drive, crush: E.crush, cutoff: E.cutoff }); setPitch(0); S.vari = true; $("vari").checked = true; setSpin(1, 1); if (sel >= 0) { sel = -1; editor(); } }
+        era.x = x; $("eraR").value = Math.round(x * 100); setBpm(a.bpm + (b.bpm - a.bpm) * f, true); drawEra();
+      }
+      ERAS.forEach(function (E, k) { var b = document.createElement("button"); b.type = "button"; b.innerHTML = E.y + "<span>" + E.name + "</span>"; b.onclick = function () { setEra(k); if (!playing) play(); }; $("eraStops").appendChild(b); });
+      $("eraR").oninput = function () { setEra(this.value / 100); };
+      $("eraR").onchange = function () { setEra(Math.round(this.value / 100)); };       // let go: settle on the nearest year
+      $("eTweak").onclick = function () { setView("chop"); };
+
+      // ---------- which break: the synthesized one, or any files added ----------
+      function breakUi() {
+        var sel0 = $("breakSel"); sel0.innerHTML = ""; breaks.forEach(function (b, i) { var o = document.createElement("option"); o.value = i; o.textContent = b.name + (b.custom && b.orig ? " (rewritten)" : ""); sel0.appendChild(o); }); sel0.value = breaks.indexOf(B);
+        [].forEach.call($("barsG").children, function (x) { x.disabled = !B.file || B.custom; x.setAttribute("aria-pressed", +x.dataset.n === B.bars); });
+        $("barsO").textContent = B.bars + (B.bars > 1 ? " bars" : " bar"); $("dOrig").hidden = !(B.custom && B.orig);
+      }
+      function useBreak(b, quiet) {
+        if (AC && playing) endVoice(AC.currentTime);
+        B = b; if (!b.file) { clearTimeout(renderT); b.data = renderLoop(b.kit, S.grid, b.sr, b.home); analyse(b); b.buf = null; }
+        buffers(B); setBpm(Math.round(B.bpm)); breakUi(); if (sel >= 0) editor(); VIEW[view].draw();
+        if (!quiet) say("now using <b>" + esc(B.name) + "</b>" + (B.file ? ": read as <b>" + B.bars + (B.bars > 1 ? " bars" : " bar") + "</b> at <b>" + B.bpm.toFixed(1) + " bpm</b> · wrong? set its length under <b>sound</b>" : " drums"));
+      }
+      [1, 2, 4, 8].forEach(function (n) { var x = document.createElement("button"); x.type = "button"; x.textContent = n; x.dataset.n = n; x.onclick = function () { if (!B.file || B.custom) return; shape(B, n); useBreak(B); }; $("barsG").appendChild(x); });
+      $("breakSel").onchange = function () { useBreak(breaks[+this.value]); };
+      $("dOrig").onclick = function () { var o = B.orig; if (!o) return; clearTimeout(renderT); B.data = o.data; B.abuf = o.abuf; B.dur = o.dur; B.custom = false; var kit = B.kit; shape(B, Math.max(1, Math.round(B.dur * B.home / 240))); B.kit = kit; useBreak(B); };
+      function loadFiles(files) {
+        files = [].slice.call(files || []); if (!files.length) return Promise.resolve();
+        audio(); $("startCover").hidden = true; muster(); say("reading " + files.length + (files.length > 1 ? " files…" : " file…"));
+        var got = [], bad = [];
+        return files.reduce(function (chain, f) {
+          return chain.then(function () { return f.arrayBuffer(); }).then(function (buf) { return new Promise(function (ok, no) { var pr = AC.decodeAudioData(buf, ok, no); if (pr && pr.catch) pr.catch(function () {}); }); })
+            .then(function (ab) { var b = fileBreak(f.name.replace(/\.[^.]+$/, ""), ab); breaks.push(b); got.push(b); }, function (e) { bad.push(esc(f.name) + (e && e.message && /^it /.test(e.message) ? " (" + e.message + ")" : " (this browser can't read it)")); });
+        }, Promise.resolve()).then(function () {
+          if (got.length) useBreak(got[0]);
+          if (got.length > 1) say("added <b>" + got.length + " breaks</b> · now using <b>" + esc(got[0].name) + "</b> (" + got[0].bars + " bars at " + got[0].bpm.toFixed(1) + " bpm) · pick another from the list");
+          if (bad.length) say((got.length ? $("status").innerHTML + " · " : "") + "couldn't use " + bad.join(", "));
+        });
+      }
+      $("file").onchange = function () { loadFiles(this.files); this.value = ""; };
+      var dragN = 0;
+      addEventListener("dragenter", function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types, "Files") < 0) return; e.preventDefault(); dragN++; $("dropCover").hidden = false; });
+      addEventListener("dragleave", function () { if (--dragN <= 0) { dragN = 0; $("dropCover").hidden = true; } });
+      addEventListener("dragover", function (e) { e.preventDefault(); });
+      addEventListener("drop", function (e) { e.preventDefault(); dragN = 0; $("dropCover").hidden = true; loadFiles(e.dataTransfer.files); });
+
+      // ---------- the crew: four swarm figures that play what you hear ----------
+      // robot: kicks (a laser) · wizard: snares (a bolt) · ninja: the ride and ghost notes, as many as it can reach (a flying kick)
+      // samurai: the crash, and any slot that has been stuttered, reversed or re-pitched (an iaijutsu cut)
+      var swarm = null, crew = {}, swarmOn = window.MOTION !== false, CREW = ["robot", "wizard", "ninja", "samurai"];
+      try { if (localStorage.getItem("amenSwarm") === "off") swarmOn = false; } catch (e) {}
+      function post(kind) {
+        var r = $("stage").getBoundingClientRect(), m = innerWidth < 700 ? 10 : 16, y = kind === "robot" || kind === "wizard" ? .42 : .82;
+        return [kind === "robot" || kind === "ninja" ? r.left + m : r.right - m - 14, r.top + r.height * y];
+      }
+      function muster() {
+        if (!swarmOn || !window.swarmIntro) return;
+        if (!swarm) {
+          samuraiMode({ scoped: true }); robotMode({ scoped: true }); wizardMode({ scoped: true }); ninjaMode({ scoped: true });
+          swarm = swarmIntro({ root: "#dummy", targets: ".tgt", logo: false, cursors: 0, skipButton: false, respectReducedMotion: false, persist: true, puppet: true, type: false,
+            idle: function (a) { var p = post(a.kind), far = Math.hypot(a.x - p[0], a.y - p[1]) > 6; return { x: p[0], y: p[1], ms: far ? 420 : 60, wait: far ? 60 : 250 }; } });
+        }
+        CREW.forEach(function (k, i) { if (crew[k] && !crew[k].dead) return; var p = post(k), a = swarm.add({ kind: k, team: "g", x: i % 2 ? innerWidth + 24 : -24, y: p[1] }); if (a) crew[k] = a; });
+      }
+      function dismiss() { if (swarm) swarm.clear(); crew = {}; }
+      function strike(kind, x, y) {
+        var a = crew[kind]; if (!a || a.dead) return; var now = performance.now();
+        if (kind === "robot" || kind === "wizard") { a.el.dataset.zap = now; a.el.dataset.zx = x; a.el.dataset.zy = y; return; }
+        if (a.working || a.job) return;                              // still on its last one: this note goes unplayed
+        if (kind === "ninja") swarm.act(a, async function (u, moveTo, wait) {
+          var dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy) || 1, ms = Math.max(150, Math.min(300, d * .6));
+          u.el.dataset.kick = performance.now() + ms + 90; u.el.dataset.kickFace = dx >= 0 ? 1 : -1;
+          await moveTo(u, x + dx / d * 26, y + dy / d * 26, ms); await wait(90);
+        });
+        else { a.el.dataset.iai = now; a.el.dataset.ix = x; a.el.dataset.iy = y;
+          swarm.act(a, async function (u, moveTo, wait) { await wait(340); var dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy) || 1; moveTo(u, x + dx / d * 38, y + dy / d * 38 + 14, 1); await wait(650); }); }
+      }
+      function mid(el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2 + scrollX, r.top + r.height / 2 + scrollY]; }
+      function crewPlay(e) {
+        if (!swarm || !swarmOn) return;
+        if (e.step !== undefined) return e.hits.forEach(function (v) { var p = mid(cells[v][e.step]); strike(v === "kick" ? "robot" : v === "snare" ? "wizard" : v === "crash" ? "samurai" : "ninja", p[0], p[1]); });
+        if (e.mute || !VIEW[view].at) return;
+        var p = VIEW[view].at(e.slot), sl = S.pattern[e.slot], c = B.cls[e.src];
+        strike(c === "k" ? "robot" : c === "s" ? "wizard" : "ninja", p[0], p[1]);
+        if (sl.rep > 1 || sl.rev || sl.pitch) strike("samurai", p[0], p[1]);
+      }
+      function setSwarm(on) {
+        swarmOn = on && window.MOTION !== false; $("swarmBtn").setAttribute("aria-pressed", swarmOn); try { localStorage.setItem("amenSwarm", swarmOn ? "on" : "off"); } catch (e) {}
+        if (swarmOn) { if ($("startCover").hidden) muster(); } else dismiss();
+      }
+      $("swarmBtn").onclick = function () { setSwarm(!swarmOn); say(swarmOn ? "the <b>swarm</b> plays along: robot on kicks, wizard on snares, ninja on the ride, samurai on anything cut up" : "the swarm has gone home"); };
+      if (window.MOTION === false) $("swarmBtn").hidden = true; else $("swarmBtn").setAttribute("aria-pressed", swarmOn);
+
+      // ---------- the views ----------
+      var TOUCH = matchMedia("(hover: none)").matches;
+      var VIEW = {
+        chop: { name: "chop", el: $("v-chop"), mode: "slices", draw: drawAll, at: function (i) { return mid(slots[i]); }, on: function (e) { flash(e.slot, e.mute ? -1 : e.src); }, off: function () { flash(-1, -1); },
+          hint: TOUCH ? "tap a slot to hear and edit it · drag one onto another to swap them · <b>junglize</b> re-cuts the lot" : "press <b>space</b> to play or pause · keys <b>1–8 q–i a–k z–,</b> hit the slices · drag a slot onto another to swap them" },
+        drum: { name: "drummer", el: $("v-drum"), mode: "grid", draw: drawGrid, on: showStep, off: function () { showStep({ step: -1 }); },
+          hint: "the break as <b>hits</b>: kick, snare, ghost notes, ride and the one crash" },
+        orbit: { name: "orbit", el: $("v-orbit"), mode: "slices", draw: drawOrbit, frame: drawOrbit,
+          at: function (i) { var g = orbGeo(), a = -Math.PI / 2 + (i % 8 + .5) / 8 * TAU, r = g.R - ((i >> 3) + .5) * g.rw; return [g.left + g.cx + Math.cos(a) * r, g.top + g.cy + Math.sin(a) * r]; }, on: function (e) { orb.last = e; if (!e.mute && B.cls[e.src] === "k") orb.pulse = 1; if (window.MOTION === false) drawOrbit(); }, off: function () { orb.last = null; drawOrbit(); },
+          hint: "the break as a <b>cycle</b>: the playhead sweeps a bar per turn, from the outside ring in" },
+        time: { name: "timeline", el: $("v-time"), mode: "slices", draw: drawEra,
+          at: function (i) { var r = $("eraCv").getBoundingClientRect(), rowsN = r.width < 700 ? 2 : 1, per = SLOTS / rowsN; return [r.left + (i % per + .5) * r.width / per, r.top + (Math.floor(i / per) + .5) * r.height / rowsN]; }, on: function (e) { era.slot = e.slot; drawEraStrip(); }, off: function () { era.slot = -1; drawEraStrip(); },
+          hint: "the same four bars, from a <b>1969</b> B-side to <b>breakcore</b>" }
+      };
+      var view = "chop";
+      function setView(v, quiet) {
+        if (!VIEW[v]) v = "chop";
+        if (VIEW[view].off) VIEW[view].off();
+        var was = mode; view = v; mode = VIEW[v].mode;
+        if (was !== mode) { if (AC && playing) endVoice(AC.currentTime); pos = mode === "grid" ? (pos * 2) % STEPS : pos >> 1; evq = []; }
+        Object.keys(VIEW).forEach(function (k) { VIEW[k].el.hidden = k !== v; VIEW[k].btn.setAttribute("aria-pressed", k === v); });
+        VIEW[v].draw(); if (!quiet) say(VIEW[v].hint);
+        try { localStorage.setItem("amenView", v); } catch (e) {}
+      }
+      Object.keys(VIEW).forEach(function (k) { var b = document.createElement("button"); b.type = "button"; b.textContent = VIEW[k].name; b.onclick = function () { setView(k); }; $("views").appendChild(b); VIEW[k].btn = b; });
+
+      // ---------- frame: show what has just started sounding ----------
+      function frame() {
+        requestAnimationFrame(frame);
+        if (!AC || !playing) return;
+        var now = AC.currentTime;
+        while (evq.length && evq[0].t <= now) { var e = evq.shift(); if ((e.step !== undefined) === (mode === "grid")) { VIEW[view].on(e); crewPlay(e); } }
+        if (VIEW[view].frame && window.MOTION !== false) VIEW[view].frame();
+      }
+      requestAnimationFrame(frame);
+
+      // ---------- controls ----------
+      function setBpm(v) { v = Math.max(70, Math.min(240, Math.round(+v) || 136)); S.bpm = v; $("bpm").value = v; $("bpmR").value = v; if (view === "time" && arguments.length < 2) drawEra(); }
+      $("bpm").onchange = function () { setBpm(this.value); }; $("bpmR").oninput = function () { setBpm(this.value); };
+      $("playBtn").onclick = function () { playing ? pause() : play(); };
+      function setPitch(v) { S.pitch = Math.max(-12, Math.min(12, Math.round(+v) || 0)); $("pitchR").value = S.pitch; $("pitchO").textContent = (S.pitch > 0 ? "+" : "") + S.pitch + " st"; }
+      function setFx(o) {
+        if (o.drive !== undefined) S.drive = o.drive; if (o.crush !== undefined) S.crush = o.crush; if (o.cutoff !== undefined) S.cutoff = o.cutoff;
+        $("driveR").value = Math.round(S.drive * 100); $("driveO").textContent = S.drive ? Math.round(S.drive * 100) + "%" : "off";
+        $("crushR").value = 16 - S.crush; $("crushO").textContent = S.crush < 16 ? S.crush + " bit" : "off";
+        $("cutR").value = Math.round(Math.log(S.cutoff / 300) / Math.log(60) * 100); $("cutO").textContent = S.cutoff >= 17500 ? "open" : S.cutoff >= 1000 ? (S.cutoff / 1000).toFixed(1) + " kHz" : Math.round(S.cutoff) + " Hz";
+        fx();
+      }
+      $("pitchR").oninput = function () { setPitch(this.value); };
+      $("vari").onchange = function () { S.vari = this.checked; };
+      $("driveR").oninput = function () { setFx({ drive: this.value / 100 }); };
+      $("crushR").oninput = function () { setFx({ crush: 16 - this.value }); };
+      $("cutR").oninput = function () { setFx({ cutoff: Math.min(18000, 300 * Math.pow(60, this.value / 100)) }); };
+      document.addEventListener("click", function (e) { var d = $("fx"); if (d.open && !d.contains(e.target)) d.open = false; });
+      $("start").onclick = function () { $("startCover").hidden = true; play(); muster(); };
+      addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); return unDo(); }
+        if (e.key === "Escape" && $("fx").open) { $("fx").open = false; $("fx").firstElementChild.focus(); return; }
+        if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+        // space is play / pause everywhere, except on a control reached with the keyboard (there it presses that control, as usual)
+        var t = e.target, onControl = (t.tagName === "BUTTON" || t.tagName === "SUMMARY") && byKeys && t.offsetParent !== null;
+        if (e.key === " " && !onControl) { e.preventDefault(); spaceTaken = true; if (e.repeat) return; if (!$("startCover").hidden) { $("startCover").hidden = true; muster(); } playing ? pause() : play(); return; }
+        var i = KEYS.indexOf(e.key.toLowerCase());
+        if (i >= 0 && !e.repeat && $("startCover").hidden && view === "chop") hear(i);
+      });
+      var spaceTaken = false, byKeys = false;                           // byKeys: was the focused control reached with the keyboard?
+      addEventListener("pointerdown", function () { byKeys = false; }, true);
+      addEventListener("keydown", function (e) { if (e.key === "Tab" || /^Arrow/.test(e.key)) byKeys = true; }, true);
+      addEventListener("keyup", function (e) { if (e.key === " " && spaceTaken) { spaceTaken = false; e.preventDefault(); } });
+      addEventListener("resize", function () { VIEW[view].draw(); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { VIEW[view].draw(); });
+      editor(); drawGrid(); setSpin(1, 1); breakUi();
+      var first = new URLSearchParams(location.search).get("view"); if (!first) try { first = localStorage.getItem("amenView"); } catch (e) {}
+      setView(first || "chop", true);
+      say("the break at <b>136 bpm</b>, as played · " + VIEW[view].hint);
+      window.__amen = { S: S, crew: function () { return crew; }, loadFiles: loadFiles, breaks: breaks, era: era, setEra: setEra, orb: orb, orbGeo: orbGeo, setView: setView, view: function () { return view; }, level: function () { if (!meter) return 0; var a = new Float32Array(1024), x = 0; meter.getFloatTimeDomainData(a); for (var i = 0; i < 1024; i++) x = Math.max(x, Math.abs(a[i])); return x; }, setFx: setFx, setPitch: setPitch, setBpm: setBpm, sel: function () { return sel; }, B: function () { return B; }, stats: stats, play: play, pause: pause, playing: function () { return playing; }, pos: function () { return pos; } };
+    })();
+  </script>
+</body>
+</html>

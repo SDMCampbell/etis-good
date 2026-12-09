@@ -93,6 +93,20 @@ Make music by spawning the swarm (`band.html`), in the page menu as "band".
 - **How they write**: every couple of seconds a free player builds a note in its rows, weighted towards where that sound usually falls (kick on the beat, snare on 2 and 4, chords off the beat), up to a size that grows with the number of players; after that it now and then takes a note apart so the part keeps changing. Between jobs the players walk along their rows with the playhead. Clicking a square has a player add or remove that note. Tempo, pause and "clear the notes" are in the header.
 - Built on the library's puppet mode: `order(agent, el, "unbuild")` and `remove(agent)` were added for it.
 
+## Amen (`/amen`)
+
+The Amen break, taken apart (`amen.html`), in the page menu as "amen". Everything is in the one file; it loads the swarm library and the four mode scripts for the crew.
+
+- **The sound**: no recording. Five drums (kick, snare, ghost note, ride, crash) are synthesised as sample arrays, placed on a 64-step grid in Gregory Coleman's pattern, and mixed down (a little swing, a small room, tape squash) to a four-bar loop at 136 bpm. That loop is cut into 32 eighth-note slices; each slice is classed as mostly kick, snare or ride by its low-frequency share and energy, which sets its colour everywhere.
+- **The engine**: a pattern of 32 slots, each naming a slice plus reverse, stutter (×1–4), pitch and mute. A look-ahead scheduler plays it; slices that follow on from each other carry on as one unbroken sound, anything else is a 3 ms crossfade. "Pitch follows tempo" resamples like a record; drive, bit crush and a low-pass sit on the output.
+- **Four views of the same state** (`?view=chop|drum|orbit|time`, remembered):
+  - **chop** (default): the break as played, and the pattern as 4 bars × 8 slots. Tap to hear and select, drag to swap, drag a slice down from the top strip, edit in the row above. `junglize`, `shuffle`, `undo` (also ctrl+z), `reset`. Keys `1–8 q–i a–k z–,` hit the slots.
+  - **drummer**: the 64-step hit grid. Any edit is mixed down again, so the slices in the other views follow. `halftime`, `double`, `shift`, `fill`, `clear`.
+  - **orbit**: one ring per bar under a sweeping playhead. Drag a ring to rotate that bar's slices against the others; drag the hub to scrub by hand (short grains); spin at ½×, 1×, 2× or backwards.
+  - **timeline**: six eras from 1969 to breakcore, each a tempo, a cut and some grit. The slider glides the tempo between them and settles on the nearest.
+- **Your own breaks**: `+ add`, or drop audio files anywhere. Leading silence is trimmed; the length (1, 2, 4 or 8 bars) is whichever puts the tempo nearest 145 bpm, and can be corrected under `sound`. A kit for the drummer view is lifted from the file's own slices. Files stay in the browser.
+- **The crew**: four puppets play what you hear: the robot lasers kicks, the wizard bolts snares, the ninja kicks the ride (as many as it can reach), the samurai cuts the crash and any slot that has been stuttered, reversed or re-pitched. `swarm` in the header sends them home (remembered); they don't appear at all with motion off.
+
 ## Swarm Sign (`/signs`)
 
 A sign written by the swarm (`signs.html`; the old `/other` address redirects here, message included).
