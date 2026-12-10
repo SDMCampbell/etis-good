@@ -95,17 +95,17 @@ Make music by spawning the swarm (`band.html`), in the page menu as "band".
 
 ## Amen (`/amen`)
 
-The Amen break, taken apart (`amen.html`), in the page menu as "amen". Everything is in the one file; it loads the swarm library and the four mode scripts for the crew.
+The Amen break, taken apart (`amen.html`), in the page menu as "amen". Everything is in the one file. It deliberately does **not** load the swarm library: the figures and their effects sat on top of the slices and the phone edit sheet, so this is the one page without them.
 
 - **The sound**: no recording. Five drums (kick, snare, ghost note, ride, crash) are synthesised as sample arrays, placed on a 64-step grid in Gregory Coleman's pattern, and mixed down (a little swing, a small room, tape squash) to a four-bar loop at 136 bpm. That loop is cut into 32 eighth-note slices; each slice is classed as mostly kick, snare or ride by its low-frequency share and energy, which sets its colour everywhere.
-- **The engine**: a pattern of 32 slots, each naming a slice plus reverse, stutter (×1–4), pitch and mute. A look-ahead scheduler plays it; slices that follow on from each other carry on as one unbroken sound, anything else is a 3 ms crossfade. "Pitch follows tempo" resamples like a record; drive, bit crush and a low-pass sit on the output.
-- **Four views of the same state** (`?view=chop|drum|orbit|time`, remembered):
-  - **chop** (default): the break as played, and the pattern as 4 bars × 8 slots. Tap to hear and select, drag to swap, drag a slice down from the top strip, edit in the row above. `junglize`, `shuffle`, `undo` (also ctrl+z), `reset`. Keys `1–8 q–i a–k z–,` hit the slots.
-  - **drummer**: the 64-step hit grid. Any edit is mixed down again, so the slices in the other views follow. `halftime`, `double`, `shift`, `fill`, `clear`.
-  - **orbit**: one ring per bar under a sweeping playhead. Drag a ring to rotate that bar's slices against the others; drag the hub to scrub by hand (short grains); spin at ½×, 1×, 2× or backwards.
-  - **timeline**: six eras from 1969 to breakcore, each a tempo, a cut and some grit. The slider glides the tempo between them and settles on the nearest.
-- **Your own breaks**: `+ add`, or drop audio files anywhere. Leading silence is trimmed; the length (1, 2, 4 or 8 bars) is whichever puts the tempo nearest 145 bpm, and can be corrected under `sound`. A kit for the drummer view is lifted from the file's own slices. Files stay in the browser.
-- **The crew**: four puppets play what you hear: the robot lasers kicks, the wizard bolts snares, the ninja kicks the ride (as many as it can reach), the samurai cuts the crash and any slot that has been stuttered, reversed or re-pitched. `swarm` in the header sends them home (remembered); they don't appear at all with motion off.
+- **The engine**: a pattern of 32 slots, each naming a slice plus reverse, repeat (×1–4), pitch and mute. A look-ahead scheduler plays it; slices that follow on from each other carry on as one unbroken sound, anything else is a 3 ms crossfade.
+- **Header**: views, play, tempo, `sound ▾`, more. The sound panel holds the break picker, `+ add yours`, pitch, "faster is higher, like a record", grit (saturation, then fewer bits) and tone (a low-pass). A length row appears only for your own files.
+- **Styles**: original, hip hop, hardcore, jungle, drum & bass, breakcore. Each sets a cut, a tempo, grit and tone; the tooltip has the history. `chop it up` makes a random jungle-style cut; `undo` (also ctrl+z) steps back. On phones the row scrolls sideways.
+- **Three views of the same state** (`?view=chop|drum|orbit`, remembered; the old `?view=time` falls back to slices):
+  - **slices** (default): the original strip on top, your version below as 4 bars × 8. Tap a slice to open its editor beside it (a bottom sheet on phones, with the grid shrunk to stay visible above it): sound ◀ ▶, pitch, repeat, reverse, mute, reset. Drag to swap; drag a slice down from the strip. Keys `1–8 q–i a–k z–,` hit the slots; arrows move, Alt+arrow moves the slot.
+  - **drum hits**: the 64-step hit grid. Any edit is mixed down again, so the slices follow. `halftime`, `double`, `fill`, `clear`, `reset hits`.
+  - **circle**: one ring per bar under a sweeping playhead, with the styles row on top. Drag a ring (or focus the circle and use the arrow keys) to turn that bar; drag the hub to scrub; spin ½×, 1×, 2× or backwards.
+- **Your own breaks**: `+ add yours` in the sound panel, or drop audio files anywhere. Leading silence is trimmed; the length (1, 2, 4 or 8 bars) is whichever puts the tempo nearest 145 bpm, and can be corrected in the panel. A kit for the drum-hits view is lifted from the file's own slices. Files stay in the browser.
 
 ## Swarm Sign (`/signs`)
 
