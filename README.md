@@ -116,7 +116,7 @@ A sign written by the swarm (`signs.html`; the old `/other` address redirects he
 - **Style: trace**: the "style" button switches from pixels to trace, where the swarm *is* the writing. Every stroke of every letter gets one to three figures (all one kind per letter, more on longer strokes) that run along it non-stop, round a loop or there and back, leaving a fading light trail, so the letter stays drawn while they move. When the text changes, figures on unchanged letters keep running; the rest walk to their new strokes, extras fade out and new ones run in. It's saved for next time and goes in the link as `?style=trace` (e.g. `/signs?say=HI&style=trace`).
 - With reduced motion (and no "play it anyway" choice saved from the résumé page), the sign just shows the text, with a "play it anyway" button to bring the swarm in. The music pages follow the same saved choice for their backgrounds.
 
-**Page menu**: every page has a "more" dropdown in its top right (`assets/menu.js`) listing the site's pages: résumé, game, music, band, signs.
+**Page menu**: every page has a "more" dropdown in its top right (`assets/menu.js`): résumé, then three groups, each a submenu: **games** (wars = `/fight_game`, tower), **music** (visualizer = `/music`, amen, band) and **misc** (signs). On a wide screen with a mouse a submenu opens to the side as you point at it (or on a click); on a phone it opens in place, and the current page's group starts open. Esc closes a submenu, then the menu.
 
 ## Bug Hunt (`/tower`)
 

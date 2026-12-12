@@ -208,6 +208,7 @@ function swarmIntro(options = {}) {
     }
     // Speeds up when a fast scroll leaves a long backlog
     const queue = [];
+    let rush = 0;   // etis-good patch: bumped by skip() in a persistent swarm; builds started before it stop where they are
     const boost = () => options.war ? 1 : clamp(1 + queue.length / 12, 1, 3);   // etis-good patch: no rush in a war
     const moveTo = (a, x, y, ms) => {
         const dist = Math.hypot(x - a.x, y - a.y);
@@ -276,6 +277,7 @@ function swarmIntro(options = {}) {
             node.after(rest);
             node.data = "";
         });
+        const g = rush;
         const caret = document.createElement("span");
         caret.className = "swarm-intro-caret";
         caret.style.background = fg;
@@ -285,7 +287,7 @@ function swarmIntro(options = {}) {
         let tick = 0;
         for (const { node, full, rest } of nodes) {
             rest.before(caret);
-            for (let i = 0; i < full.length && !stopped; i += step) {
+            for (let i = 0; i < full.length && !stopped && g === rush; i += step) {
                 node.data = full.slice(0, i + step);
                 rest.textContent = full.slice(i + step);
                 if (tick++ % 4 === 0) {
@@ -301,10 +303,11 @@ function swarmIntro(options = {}) {
     };
     /* Drag out a selection box over the element, then build it */
     const build = async (a, el) => {
-        const r = docRect(el);
+        const r = docRect(el), g = rush;
+        const off = () => stopped || g !== rush || !el.hasAttribute(PENDING);   // skipped (or built some other way) meanwhile
         setState(a, "moving");
         await moveTo(a, r.x, r.y);
-        if (stopped)
+        if (off())
             return;
         setState(a, "building");
         const box = document.createElement("div");
@@ -332,18 +335,18 @@ function swarmIntro(options = {}) {
             box.style.width = `${r.w * e}px`;
             box.style.height = `${r.h * e}px`;
             badge.textContent = `${Math.round(r.w * e)} × ${Math.round(r.h * e)}`;
-            if (t < 1 && !stopped)
+            if (t < 1 && !off())
                 requestAnimationFrame(grow);
         };
         requestAnimationFrame(grow);
         await moveTo(a, r.x + r.w, r.y + r.h, dragMs);
         const rp = typeof options.revealPause === "function" ? options.revealPause(a) : options.revealPause;
-        if (rp && !stopped) {
+        if (rp && !off()) {
             step(a, "reveal");
             await wait(rp);
         }
         step(a, "");
-        if (stopped)
+        if (off())
             return void box.remove();
         el._by = a.el;  // etis-good patch: who built it, so only that unit's mode celebrates
         if (canType(el))
@@ -947,7 +950,8 @@ function swarmIntro(options = {}) {
             if (!e.isIntersecting)
                 return;
             io.unobserve(e.target);
-            queue.push(e.target);
+            if (e.target.hasAttribute(PENDING))   // etis-good patch: not if skip() already showed it
+                queue.push(e.target);
         });
         // Call in reinforcements for a long backlog, like a fast scroll
         while (!options.war && !options.puppet && queue.length > agents.length * 2 && agents.length < maxCursors) {
@@ -1103,6 +1107,16 @@ function swarmIntro(options = {}) {
         resolveDone();
     }
     function skip() {
+        // etis-good patch: a persistent swarm stays when the intro is skipped: everything appears at once, builds in
+        // progress stop, and the figures carry on with their idle behaviour (it used to end the whole swarm)
+        if (options.persist && !options.war && !options.puppet) {
+            rush++;
+            queue.length = 0;
+            targets.forEach(markDone);
+            document.querySelectorAll(".swarm-intro-caret").forEach((c) => c.remove());
+            if (typeof skipBtn !== "undefined" && skipBtn) skipBtn.style.display = "none";
+            return;
+        }
         stopped = true;
         targets.forEach(markDone);
         document.querySelectorAll(".swarm-intro-caret").forEach((c) => c.remove());
