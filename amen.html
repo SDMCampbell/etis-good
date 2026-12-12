@@ -12,7 +12,8 @@
   <link rel="stylesheet" href="assets/site.css">
   <style>
     /* Amen: the four-bar break as 32 eighth-note slices. The top strip is the break as it was played; the grid below is
-       the order it's played in now (one row per bar). The drums are made here with maths: there is no recording. */
+       the order it's played in now (one row per bar). The break is a recording (assets/amen-break.wav); if that can't be
+       loaded, the page falls back to drums it makes itself with maths. */
     html, body { height: 100%; overflow: hidden; }
     body.amen { display: flex; flex-direction: column; font-size: 13px; --k: #39FF7A; --s: #FFE27A; --h: #7FE9FF; --x: #C7A6FF; }
     .a-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 18px 6px; position: relative; z-index: 3; }
@@ -189,7 +190,7 @@
     <p>Four bars of drums from 1969 that became the backbone of jungle and drum &amp; bass.</p>
     <ol class="how"><li>Pick a <b>style</b></li><li>Tap a <b>slice</b> to change it</li><li>Try the other <b>views</b></li></ol>
     <button type="button" class="big" id="start">▶ play the break</button>
-    <p class="small">Synthesized in your browser · drop your own breaks anywhere</p>
+    <p class="small">Drop your own breaks anywhere on the page</p>
   </div>
   <div class="cover" id="dropCover" hidden><p class="dropzone">drop your breaks to load them</p></div>
 
@@ -285,7 +286,7 @@
           for (i = 0; i < PK * 2; i++) pk[i] /= peak;
           b.peaks.push(pk); e.push(tot); el.push(low); eMax = Math.max(eMax, tot);
         }
-        for (k = 0; k < b.slices; k++) b.cls.push(el[k] / (e[k] || 1) > .55 ? "k" : e[k] > eMax * .14 ? "s" : "h");
+        for (k = 0; k < b.slices; k++) b.cls.push(el[k] / (e[k] || 1) > .45 ? "k" : e[k] > eMax * .14 ? "s" : "h");
       }
       function synthBreak() {
         var kit = synthKit(SR), bpm = 136, data = renderLoop(kit, S.grid, SR, bpm);
@@ -729,7 +730,8 @@
       function setEra(x) {
         x = Math.max(0, Math.min(ERAS.length - 1, x)); var i = Math.round(x), a = ERAS[Math.floor(x)], b = ERAS[Math.ceil(x)], f = x - Math.floor(x);
         if (i !== era.cur) { keep(); var E = ERAS[i]; S.pattern = E.pat(); if (voice) voice.next = -99; era.cur = i; setFx({ drive: E.drive, crush: E.crush, cutoff: E.cutoff }); setPitch(0); S.vari = true; $("vari").checked = true; setSpin(1, 1); if (sel >= 0) { sel = -1; editor(); } }
-        era.x = x; setBpm(a.bpm + (b.bpm - a.bpm) * f, true); styleUi();
+        var own = Math.round(B.bpm), ab = a === ERAS[0] ? own : a.bpm, bb = b === ERAS[0] ? own : b.bpm;       // "original" is the break's own tempo
+        era.x = x; setBpm(ab + (bb - ab) * f, true); styleUi();
       }
       // the same styles as a row of buttons on the main screen
       ERAS.forEach(function (E, k) {
@@ -742,13 +744,14 @@
       function breakUi() {
         var sel0 = $("breakSel"); sel0.innerHTML = ""; breaks.forEach(function (b, i) { var o = document.createElement("option"); o.value = i; o.textContent = b.name + (b.custom && b.orig ? " (rewritten)" : ""); sel0.appendChild(o); }); sel0.value = breaks.indexOf(B);
         [].forEach.call($("barsG").children, function (x) { x.disabled = !B.file || B.custom; x.setAttribute("aria-pressed", +x.dataset.n === B.bars); });
-        $("barsO").textContent = B.bars + (B.bars > 1 ? " bars" : " bar"); ["barsL", "barsG", "barsO"].forEach(function (id) { $(id).hidden = !B.file; });   // only your own files need it $("dOrig").hidden = !(B.custom && B.orig);
+        $("barsO").textContent = B.bars + (B.bars > 1 ? " bars" : " bar"); ["barsL", "barsG", "barsO"].forEach(function (id) { $(id).hidden = !B.file || B.shipped; });   // only your own files need a length
+        $("dOrig").hidden = !(B.custom && B.orig);
       }
       function useBreak(b, quiet) {
         if (AC && playing) endVoice(AC.currentTime);
         B = b; if (!b.file) { clearTimeout(renderT); b.data = renderLoop(b.kit, S.grid, b.sr, b.home); analyse(b); b.buf = null; }
         buffers(B); setBpm(Math.round(B.bpm)); breakUi(); if (sel >= 0) editor(); VIEW[view].draw();
-        if (!quiet) say("now using <b>" + esc(B.name) + "</b>" + (B.file ? ": read as <b>" + B.bars + (B.bars > 1 ? " bars" : " bar") + "</b> at <b>" + B.bpm.toFixed(1) + " bpm</b> · wrong? set its length under <b>sound</b>" : " drums"));
+        if (!quiet) say("now using <b>" + esc(B.name) + "</b>" + (B.shipped ? "" : B.file ? ": read as <b>" + B.bars + (B.bars > 1 ? " bars" : " bar") + "</b> at <b>" + B.bpm.toFixed(1) + " bpm</b> · wrong? set its length under <b>sound</b>" : " drums"));
       }
       [1, 2, 4, 8].forEach(function (n) { var x = document.createElement("button"); x.type = "button"; x.textContent = n; x.dataset.n = n; x.onclick = function () { if (!B.file || B.custom) return; shape(B, n); useBreak(B); }; $("barsG").appendChild(x); });
       $("breakSel").onchange = function () { useBreak(breaks[+this.value]); };
@@ -767,6 +770,20 @@
         });
       }
       $("file").onchange = function () { loadFiles(this.files); this.value = ""; };
+      // the page's own break: four bars of the recording, 16-bit mono WAV, each bar evened to the same length so the slices sit on the grid.
+      // It is read by hand (no audio context exists before the first tap), then takes over from the synthesized drums, which stay in the picker.
+      function wavBreak(name, buf) {
+        var v = new DataView(buf), at = 12, fmt = null, data = null;
+        while (at + 8 <= v.byteLength) { var id = String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3)), len = v.getUint32(at + 4, true); if (id === "fmt ") fmt = at + 8; if (id === "data") { data = [at + 8, Math.min(len, v.byteLength - at - 8)]; break; } at += 8 + len + (len & 1); }
+        if (fmt === null || !data || v.getUint16(fmt, true) !== 1 || v.getUint16(fmt + 14, true) !== 16) throw new Error("not 16-bit PCM");
+        var ch = v.getUint16(fmt + 2, true), sr = v.getUint32(fmt + 4, true), n = Math.floor(data[1] / 2 / ch), mono = new Float32Array(n);
+        for (var i = 0; i < n; i++) { var x = 0; for (var c = 0; c < ch; c++) x += v.getInt16(data[0] + (i * ch + c) * 2, true); mono[i] = x / ch / 32768; }
+        var b = { name: name, data: mono, sr: sr, dur: n / sr, dry: true, file: true, shipped: true }; shape(b, 4); b.orig = { data: b.data, abuf: null, dur: b.dur }; return b;
+      }
+      if (window.fetch) fetch("assets/amen-break.wav").then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (buf) {
+        var b = wavBreak("the recording", buf), fresh = B === breaks[0] && !B.custom; breaks.unshift(b);
+        if (fresh) { useBreak(b, true); if (era.cur === 0) setEra(0); } else breakUi();
+      }).catch(function () {});                                       // no file: the synthesized drums carry on
       var dragN = 0;
       addEventListener("dragenter", function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types, "Files") < 0) return; e.preventDefault(); dragN++; $("dropCover").hidden = false; });
       addEventListener("dragleave", function () { if (--dragN <= 0) { dragN = 0; $("dropCover").hidden = true; } });
