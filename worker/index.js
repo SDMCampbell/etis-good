@@ -5,7 +5,8 @@
 //                       POST: make it now (asks the AI once, checks what comes back, stores it for good)
 //   /api/made           GET: the icons made so far, A to Z, a page at a time (for the "made already" page, /made)
 //
-// A word is 2-24 letters, a-z. Each one is drawn once and kept in the MADE key-value store, so a link costs
+// A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't
+// name a thing, and that answer is kept too, so a nonsense word is only ever asked about once. Each one is drawn once and kept in the MADE key-value store, so a link costs
 // nothing after its first visit. New words are capped per visitor per hour and per day for the whole site
 // (see wrangler.jsonc), so nobody can run up a bill.
 //
@@ -67,7 +68,8 @@ async function api(raw, req, env) {
   const site = req.headers.get("sec-fetch-site"), origin = req.headers.get("origin");
   if ((site && site !== "same-origin") || (origin && origin !== new URL(req.url).origin)) return json({ status: "bad" }, 403);
 
-  if (blocked(word, env)) return keep(env, word, { status: "refused", why: "offensive" });
+  if (blocked(word, env)) return keep(env, word, { status: "refused", word, why: "offensive" });
+  if (gibberish(word)) return keep(env, word, { status: "refused", word, why: "notword" });
   // already made in its other number (snake for snakes, or snakes for snake)? Then it's the same icon, at no cost.
   const kin = await related(env, word);
   if (kin) return point(env, word, kin);
@@ -164,7 +166,11 @@ async function made(url, env) {
   });
   return json({ status: "ok", total: words.length, from, next: from + PAGE < words.length ? from + PAGE : null, words: icons }, 200, { "cache-control": "public, max-age=30" });
 }
-const refusal = (why) => (["offensive", "brand", "person"].includes(why) ? why : "unclear");
+const refusal = (why) => (["offensive", "brand", "person", "notword", "notnoun"].includes(why) ? why : "unclear");
+
+// Letters that can't be a word, refused without asking the AI: four or more with no vowel or y among them (wcgj),
+// or one letter four times running. Shorter ones go to the AI, since initials can name a thing (tv, dvd).
+const gibberish = (word) => (word.length >= 4 && !/[aeiouy]/.test(word)) || /(.)\1\1\1/.test(word);
 
 // an optional list of words to refuse without asking the AI: the BLOCKLIST variable, comma-separated
 function blocked(word, env) {

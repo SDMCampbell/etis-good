@@ -1,7 +1,8 @@
 // "make": a swarm made of whatever one word the visitor types.
 //
 //   makeBox()        the big one-word box. Letters only, typed by hand (nothing pasted or dropped in), 2-24 of
-//                    them; the visitor gets a link to /make/<word>.
+//                    them; the visitor gets a link to /make/<word>. The word has to be a real noun: the Worker's AI
+//                    declines anything else, and the loader says so.
 //   makeFetch(word)  asks the site's Worker for that word's icon (it draws each word once, with an AI, and keeps it).
 //   makeLoader(word) the small loader shown on /make/<word> while that happens, and what to say if it can't.
 //   makeMode(icon)   swarm-intro still moves the cursors and builds the page; this turns each cursor into the icon
@@ -173,6 +174,8 @@
     offensive: "not that one.",
     brand: "that's somebody's brand or character, and everything here is an original design.",
     person: "no real people.",
+    notword: "that isn't a word. it has to be a real thing, like snakes.",
+    notnoun: "that isn't a thing. it has to be a noun, like snakes.",
     unclear: "couldn't picture that one."
   };
   window.makeLoader = function (word) {
@@ -204,7 +207,7 @@
     var lead = el("label", { "for": "makeWord" }, "make the swarm out of");
     var input = el("input", { id: "makeWord", type: "text", maxlength: "24", autocomplete: "off", autocapitalize: "none", autocorrect: "off",
       spellcheck: "false", enterkeyhint: "go", placeholder: "word", "aria-describedby": "makeHint" });
-    var hint = el("p", { id: "makeHint", "class": "make-hint" }, "one word · letters only · typed, not pasted");
+    var hint = el("p", { id: "makeHint", "class": "make-hint" }, "one word for a real thing · letters only · typed, not pasted");
     var go = el("button", { type: "submit", "class": "make-go" }, "make it");
     var out = el("p", { "class": "make-out", "aria-live": "polite" });
     var more = el("p", { "class": "make-more" }); more.appendChild(el("a", { href: madeLink() }, "made already"));   // every word made so far

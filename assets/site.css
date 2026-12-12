@@ -250,7 +250,7 @@ html.making #content { opacity: 0; }
 .make-box input { width: 100%; padding: 0 0 .06em; border: 0; border-bottom: 2px dashed rgb(57 255 122 / .45); border-radius: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; font-size: 132px; line-height: 1.15; text-align: center; caret-color: var(--hi); }
 .make-box input::placeholder { color: rgb(57 255 122 / .18); }
 .make-box input:focus { outline: none; border-bottom-color: var(--accent); }
-.make-hint { margin: 0; color: var(--dim); font-size: 13px; }
+.make-hint { margin: 0; color: var(--dim); font-size: 13px; text-align: center; }
 .make-hint.is-no { color: #FF5C70; animation: make-no .3s; }
 @keyframes make-no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .make-go { padding: 8px 18px; border: 1px solid var(--accent); background: none; color: var(--accent); font: inherit; cursor: pointer; }

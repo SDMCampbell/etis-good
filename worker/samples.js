@@ -66,11 +66,14 @@ export const SAMPLES = {
   ] }
 };
 
-// Mock answers: a sample if the word (or its singular) is one, two test words that are refused, and for anything
-// else a small blob whose colour and movement come from the word itself.
+// Mock answers: a sample if the word (or its singular) is one, four test words that are refused (badword, brandname,
+// notaword, quickly), and for anything else a small blob whose colour and movement come from the word itself. (The
+// mock can't tell a real noun from a made-up word; the AI can, and declines those.)
 export function mock(word) {
   if (word === "badword") return { ok: false, why: "offensive" };
   if (word === "brandname") return { ok: false, why: "brand" };
+  if (word === "notaword") return { ok: false, why: "notword" };
+  if (word === "quickly") return { ok: false, why: "notnoun" };
   const hit = SAMPLES[word] || SAMPLES[word.replace(/s$/, "")] || SAMPLES[word.replace(/es$/, "")];
   if (hit) return hit;
   let h = 0; for (const c of word) h = (h * 31 + c.charCodeAt(0)) >>> 0;
