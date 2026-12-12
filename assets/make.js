@@ -7,6 +7,8 @@
 //   makeMode(icon)   swarm-intro still moves the cursors and builds the page; this turns each cursor into the icon
 //                    and moves it the way the icon says it gets around: walk, hop, slither, float, fly, swim,
 //                    roll, bounce, scuttle or drift.
+//   makeIcon(icon)   one icon on its own, for the "made already" page (made.html): its drawing, and a way to set it
+//                    moving on the spot.
 //
 // The icon is data from the Worker ({color, accent, move, faces, shapes}); it is drawn here shape by shape with
 // setAttribute, never as HTML, and anything that isn't a plain number, path or known paint is left out.
@@ -16,6 +18,7 @@
   // uses #make=WORD on the same page instead, and reloads.
   function preview() { return !!window.MAKE_MOCK; }
   function linkFor(word) { return preview() ? "#make=" + word : "/make/" + word; }
+  function madeLink() { return preview() ? "made.html" : "/made"; }
   function home() { return preview() ? location.pathname : "/"; }
   function el(tag, attrs, text) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
 
@@ -85,8 +88,30 @@
     drift: function (s, now) { return { x: Math.sin(now / 1100 + s.seed) * 3, y: Math.sin(now / 700 + s.seed) * 3 - 2, rot: Math.sin(now / 900 + s.seed) * 14 }; }
   };
 
+  // Put a figure in its pose for this frame. s holds its motion (vx, vy, face, dist, turn, seed, work).
+  function pose(icon, svg, s, now, moving, busy) {
+    var move = MOVES[icon.move] || MOVES.walk;
+    s.work += ((busy ? 1 : 0) - s.work) * .25;                                    // at work: swells and shakes with effort
+    var m = move(s, now, moving && !busy);
+    var flip = icon.faces === "right" ? s.face : icon.faces === "left" ? -s.face : 1;
+    if (icon.move === "roll") flip = 1;
+    var k = 1 + s.work * .14, rot = (m.rot || 0) + s.work * Math.sin(now / 38 + s.seed) * 7;
+    svg.style.transformOrigin = m.mid ? "50% 56%" : "50% 94%";
+    svg.style.transform = "translate(" + (m.x || 0).toFixed(2) + "px," + (m.y || 0).toFixed(2) + "px) rotate(" + rot.toFixed(2) + "deg) skewX(" + (m.skew || 0).toFixed(2) +
+      "deg) scale(" + ((m.sx || 1) * k * flip).toFixed(3) + "," + ((m.sy || 1) * k).toFixed(3) + ")";
+  }
+
+  // One icon by itself: el is its drawing; go(now, px) moves it on the spot as if it had just travelled px pixels
+  // to the right; still() puts it back at rest.
+  window.makeIcon = function (raw) {
+    var icon = clean(raw), svg = drawIcon(icon), s = { vx: 0, vy: 0, face: 1, dist: 0, turn: 0, seed: Math.random() * 6.28, work: 0 };
+    return { el: svg, color: icon.color,
+      go: function (now, px) { s.dist += px; s.turn += px * 4; s.vx = px > 0 ? .15 : 0; pose(icon, svg, s, now, px > 0, false); },
+      still: function () { s.vx = 0; svg.style.transform = ""; } };
+  };
+
   window.makeMode = function (raw) {
-    var icon = clean(raw), move = MOVES[icon.move] || MOVES.walk;
+    var icon = clean(raw);
     var root = document.documentElement; root.classList.add("make"); root.style.setProperty("--made", icon.color);
     var template = drawIcon(icon), sprites = new Map(), raf = 0, last = performance.now();
     function posOf(c) {
@@ -109,14 +134,7 @@
         var moving = Math.hypot(s.vx, s.vy) > .04;
         if (Math.abs(s.vx) > .03) s.face = s.vx > 0 ? 1 : -1;
         var st = c.dataset.state, busy = st === "building" || st === "unbuilding" || st === "attacking" || st === "defending";
-        s.work += ((busy ? 1 : 0) - s.work) * .25;                                // at work: swells and shakes with effort
-        var m = move(s, now, moving && !busy);
-        var flip = icon.faces === "right" ? s.face : icon.faces === "left" ? -s.face : 1;
-        if (icon.move === "roll") flip = 1;
-        var k = 1 + s.work * .14, rot = (m.rot || 0) + s.work * Math.sin(now / 38 + s.seed) * 7;
-        s.svg.style.transformOrigin = m.mid ? "50% 56%" : "50% 94%";
-        s.svg.style.transform = "translate(" + (m.x || 0).toFixed(2) + "px," + (m.y || 0).toFixed(2) + "px) rotate(" + rot.toFixed(2) + "deg) skewX(" + (m.skew || 0).toFixed(2) +
-          "deg) scale(" + ((m.sx || 1) * k * flip).toFixed(3) + "," + ((m.sy || 1) * k).toFixed(3) + ")";
+        pose(icon, s.svg, s, now, moving, busy);
       });
       sprites.forEach(function (s, c) { if (!c.isConnected) sprites.delete(c); });
       if (document.querySelector(".swarm-intro-cursor")) raf = requestAnimationFrame(tick);
@@ -189,7 +207,8 @@
     var hint = el("p", { id: "makeHint", "class": "make-hint" }, "one word · letters only · typed, not pasted");
     var go = el("button", { type: "submit", "class": "make-go" }, "make it");
     var out = el("p", { "class": "make-out", "aria-live": "polite" });
-    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(go); form.appendChild(out);
+    var more = el("p", { "class": "make-more" }); more.appendChild(el("a", { href: madeLink() }, "made already"));   // every word made so far
+    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(go); form.appendChild(out); form.appendChild(more);
     box.appendChild(close); box.appendChild(form); document.body.appendChild(box);
 
     var RULES = hint.textContent, back = 0;

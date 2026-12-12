@@ -3,15 +3,20 @@
 //   /make/<word>        the résumé page, told to build itself with a swarm of <word>s (index.html does the rest)
 //   /api/make/<word>    GET: the stored icon for a word, or {status: "none"} if nobody has made it yet
 //                       POST: make it now (asks the AI once, checks what comes back, stores it for good)
+//   /api/made           GET: the icons made so far, A to Z, a page at a time (for the "made already" page, /made)
 //
 // A word is 2-24 letters, a-z. Each one is drawn once and kept in the MADE key-value store, so a link costs
 // nothing after its first visit. New words are capped per visitor per hour and per day for the whole site
 // (see wrangler.jsonc), so nobody can run up a bill.
 //
+// One icon per thing: a word and its plural share a drawing. The icon is kept under the singular ("w:snake"),
+// and the other form ("w:snakes") is kept as a pointer to it, so whichever is asked for second costs nothing.
+//
 // Nothing the AI returns is trusted: check() below rebuilds the icon from a short list of allowed shapes,
 // numbers and colours, and the page draws it with setAttribute (never as HTML).
 import { ask } from "./maker.js";
 import { check } from "./check.js";
+import { singulars, plurals, singularFrom } from "./plural.js";
 
 const WORD = /^[a-z]{2,24}$/;
 const json = (body, status = 200, headers = {}) =>
@@ -24,6 +29,7 @@ export default {
     if ((m = /^\/make\/([^/]+)\/?$/.exec(url.pathname))) return page(m[1], url, env);
     if (/^\/make\/?$/.test(url.pathname)) return Response.redirect(url.origin + "/#make", 302);
     if ((m = /^\/api\/make\/([^/]+)$/.exec(url.pathname))) return api(m[1], req, env);
+    if (url.pathname === "/api/made") return made(url, env);
     return env.ASSETS.fetch(req);
   }
 };
@@ -50,7 +56,7 @@ async function api(raw, req, env) {
   if (!WORD.test(word)) return json({ status: "bad", message: "One word, 2 to 24 letters." }, 400);
   if (!env.MADE) return json({ status: "error", message: "The maker has no storage yet." }, 503);
 
-  const stored = await env.MADE.get("w:" + word, "json");
+  const stored = await find(env, word);
   if (stored) return json(stored, 200, stored.status === "ready" ? { "cache-control": "public, max-age=300" } : {});
   if (req.method === "GET" || req.method === "HEAD") {
     return (await env.MADE.get("p:" + word)) ? json({ status: "pending" }, 202) : json({ status: "none" });
@@ -62,6 +68,9 @@ async function api(raw, req, env) {
   if ((site && site !== "same-origin") || (origin && origin !== new URL(req.url).origin)) return json({ status: "bad" }, 403);
 
   if (blocked(word, env)) return keep(env, word, { status: "refused", why: "offensive" });
+  // already made in its other number (snake for snakes, or snakes for snake)? Then it's the same icon, at no cost.
+  const kin = await related(env, word);
+  if (kin) return point(env, word, kin);
   if (await env.MADE.get("p:" + word)) return json({ status: "pending" }, 202);     // someone else is making it right now
 
   // limits on new words: per visitor per hour, and per day for the whole site
@@ -79,10 +88,16 @@ async function api(raw, req, env) {
   ]);
   try {
     const answer = await ask(word, env);
-    if (answer && answer.ok === false) return keep(env, word, { status: "refused", why: refusal(answer.why) });
+    if (answer && answer.ok === false) return keep(env, word, { status: "refused", word, why: refusal(answer.why) });
     const icon = check(answer);
     if (!icon) throw new Error("the drawing didn't pass the checks");
-    return keep(env, word, { status: "ready", word, made: day, ...icon });
+    // keep it under the singular the AI gives for the word (mice -> mouse), with the word itself pointing there
+    const one = singularFrom(answer.singular, word);
+    if (one === word) return keep(env, word, { status: "ready", word, made: day, ...icon });
+    const had = await find(env, one);                       // an irregular plural of something already made
+    if (had) return point(env, word, had);
+    await put(env, one, { status: "ready", word: one, made: day, ...icon });
+    return point(env, word, { status: "ready", word: one, made: day, ...icon });
   } catch (err) {
     console.error("make " + word + ": " + (err && err.message));
     return json({ status: "error", message: "The maker couldn't draw that one. Try again in a bit." }, 502);
@@ -91,7 +106,64 @@ async function api(raw, req, env) {
   }
 }
 
-async function keep(env, word, value) { await env.MADE.put("w:" + word, JSON.stringify(value)); return json(value); }
+// Every entry is written with a one-letter label (i: an icon, a: a pointer to one, r: a refused word), so the
+// "made already" list can tell them apart from the key list alone, without opening each one.
+const KIND = { ready: "i", alias: "a", refused: "r" };
+function put(env, word, value) { return env.MADE.put("w:" + word, JSON.stringify(value), { metadata: { k: KIND[value.status] || "r" } }); }
+async function keep(env, word, value) { await put(env, word, value); return json(value); }
+
+// What is stored for a word, following a pointer to its other number. Null if nothing is.
+async function find(env, word) {
+  let v = await env.MADE.get("w:" + word, "json");
+  if (v && v.status === "alias") v = await env.MADE.get("w:" + v.of, "json");
+  if (!v || v.status === "alias") return null;
+  return v.word ? v : { ...v, word };                       // (entries from before words were paired have no "word")
+}
+// Something already stored for the same thing in its other number: the singular of a plural-looking word, or a
+// plural that was stored under its own spelling (before words were paired) and whose drawing is named this word.
+async function related(env, word) {
+  for (const s of singulars(word)) { const v = await find(env, s); if (v) return v; }
+  for (const p of plurals(word)) { const v = await find(env, p); if (v && v.status === "ready" && v.name === word) return v; }
+  return null;
+}
+// Store a word as a pointer to an entry that already exists, and answer with that entry.
+async function point(env, word, value) {
+  await put(env, word, { status: "alias", of: value.word });
+  return json(value);
+}
+
+// /api/made?from=N: the icons made so far, A to Z, PAGE at a time. Only real icons are listed: no pointers (a plural
+// shows once, under the word its icon is kept as) and no refused words. The key list carries each entry's label,
+// so only the icons on the page being asked for are opened. Entries from before labels existed are opened to see
+// what they are and labelled then (a few per request).
+const PAGE = 36;
+async function made(url, env) {
+  if (!env.MADE) return json({ status: "error", message: "The maker has no storage yet." }, 503);
+  const from = Math.max(0, Math.floor(+url.searchParams.get("from") || 0));
+  const words = [];
+  let cursor, unlabelled = 0;
+  do {
+    const page = await env.MADE.list({ prefix: "w:", cursor });
+    for (const key of page.keys) {
+      const word = key.name.slice(2);
+      let kind = key.metadata && key.metadata.k;
+      if (!kind && unlabelled < 8) {
+        unlabelled++;
+        const v = await env.MADE.get(key.name, "json");
+        if (v) { kind = KIND[v.status] || "r"; await put(env, word, v); }
+      }
+      if (kind === "i") words.push(word);
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  const slice = words.slice(from, from + PAGE);
+  const got = await Promise.all(slice.map((w) => env.MADE.get("w:" + w, "json")));
+  const icons = [];
+  got.forEach((v, i) => {
+    if (v && v.status === "ready") icons.push({ word: slice[i], name: v.name, move: v.move, faces: v.faces, color: v.color, accent: v.accent, shapes: v.shapes });
+  });
+  return json({ status: "ok", total: words.length, from, next: from + PAGE < words.length ? from + PAGE : null, words: icons }, 200, { "cache-control": "public, max-age=30" });
+}
 const refusal = (why) => (["offensive", "brand", "person"].includes(why) ? why : "unclear");
 
 // an optional list of words to refuse without asking the AI: the BLOCKLIST variable, comma-separated

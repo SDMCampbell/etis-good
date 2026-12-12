@@ -20,6 +20,8 @@ assets/make.js           "make": the one-word box, the loader, and the swarm dra
 worker/index.js          the Worker: /make/WORD and /api/make/WORD (everything else is still static files)
 worker/maker.js          asks the AI for a word's icon (or answers from samples, with MAKER = "mock")
 worker/check.js          rebuilds the AI's answer from allowed shapes, numbers and colours before it's kept
+worker/plural.js         pairs a word with its plural, so the two share one icon
+made.html                "made already": every word made so far, as tiles (the word and its icon)
 worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
 wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
 .assetsignore            the files here that aren't part of the website
@@ -34,6 +36,10 @@ How it works:
 1. `/make/WORD` is answered by the Worker with the résumé page itself. The page holds its content back behind a small loader (three hopping squares) and asks `/api/make/WORD` for the word's icon.
 2. The first time anyone asks for a word, the Worker asks an AI (Claude, through the Anthropic API) to draw it: a few shapes on a 32 x 32 canvas, two colours, which way it faces, and how it gets around (walk, hop, slither, float, fly, swim, roll, bounce, scuttle or drift). The answer is kept in a Cloudflare KV store, so every later visit to that link is instant and costs nothing.
 3. `assets/make.js` draws the icon on every cursor and moves it the way the icon says: snakes slither, frogs hop, ghosts float. Type, fight, swarm size and click-to-rebuild all work as in the other modes.
+
+**Each thing is drawn once.** Made icons are kept for good, so `/make/snakes` never asks the AI again. A word and its plural share one icon: it is kept under the singular (`snake`), and the other form is kept as a pointer to it, so whichever is asked for second costs nothing. `worker/plural.js` guesses the other form by rule (snakes, foxes, ponies, wolves, mice) to look it up before asking the AI, and the AI also returns the word's singular, which catches the plurals no rule covers. To have a word drawn again, delete its `w:WORD` entry from the `MADE` store in the Cloudflare dashboard.
+
+**Made already** (`/made`, linked from the make box) shows every icon made so far, A to Z, each tile linking to its page. It reads `/api/made`, which lists 36 at a time. Plurals and refused words aren't listed. The icons idle on the spot, and the one under the pointer sets off the way it moves.
 
 Guard rails:
 

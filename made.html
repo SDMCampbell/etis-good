@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Made already · Samuel Campbell</title>
+  <meta name="description" content="Every word that visitors have made a swarm from, each with its icon.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050806">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23050806%27/%3E%3Ctext x=%276%27 y=%2724%27 font-family=%27monospace%27 font-size=%2722%27 font-weight=%27700%27 fill=%27%2339FF7A%27%3E%E2%96%B8%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    /* Made already: every word that has been made into a swarm (the "make" option on the résumé), A to Z. Each tile
+       is the word and its icon, and links to that word's page. The icons come from /api/made and are drawn by make.js. */
+    body.made-page { font-size: 13px; }
+    .md-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 18px 6px; position: relative; z-index: 2; }
+    .md-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
+    .md-top .site-menu { margin-left: auto; }
+    #status { margin: 0; padding: 0 18px 14px; color: var(--dim); min-height: 1.6em; }
+    #status a { color: var(--accent); }
+    #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
+    .md-tile { display: grid; justify-items: center; gap: 10px; padding: 18px 8px 12px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); color: var(--text); text-decoration: none; overflow: hidden; }
+    .md-tile:hover, .md-tile:focus-visible { border-color: var(--tile, var(--accent)); background: color-mix(in srgb, var(--tile, var(--accent)) 8%, rgb(5 8 6 / .8)); outline: none; }
+    .md-tile:hover .md-word, .md-tile:focus-visible .md-word { color: var(--hi); }
+    .md-icon { display: block; width: 56px; height: 56px; }
+    .md-icon .made { display: block; width: 56px; height: 56px; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+    .md-word { max-width: 100%; color: var(--dim); overflow-wrap: anywhere; text-align: center; }
+    .md-more { margin: 0; padding: 0 18px 40px; }
+    .md-more button { font: inherit; color: var(--accent); background: none; border: 1px solid var(--accent); padding: 8px 18px; cursor: pointer; }
+    .md-more button:hover, .md-more button:focus-visible { background: var(--accent); color: var(--bg); }
+  </style>
+</head>
+<body class="made-page">
+  <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
+  <header class="md-top">
+    <h1>MADE ALREADY</h1>
+    <span class="site-menu-slot" data-here="made"></span>
+  </header>
+  <p id="status" aria-live="polite">loading…</p>
+  <main id="tiles"></main>
+  <p class="md-more"><button type="button" id="more" hidden>show more</button></p>
+
+  <script>window.MODE = "normal"; /* motion: the visitor's choice from the résumé page ("play it anyway" / "without animation") wins over the device setting */ window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })();</script>
+  <script src="assets/menu.js"></script>
+  <script src="assets/matrix.js"></script>
+  <script src="assets/make.js"></script>
+  <script>
+    (function () {
+      // On the site a word's page is /make/WORD. A preview with no Worker (one that sets window.MADE_MOCK) uses the
+      // résumé page with #make=WORD instead.
+      var preview = !!window.MADE_MOCK;
+      function pageFor(word) { return preview ? "index.html#make=" + word : "/make/" + word; }
+      var tiles = document.getElementById("tiles"), status = document.getElementById("status"), more = document.getElementById("more");
+      var icons = [], hot = null, total = 0, next = 0;
+
+      function tile(w) {
+        if (!/^[a-z]{2,24}$/.test(w.word)) return;
+        var a = document.createElement("a"); a.className = "md-tile"; a.href = pageFor(w.word);
+        var icon = makeIcon(w), holder = document.createElement("span"), word = document.createElement("span");
+        holder.className = "md-icon"; holder.appendChild(icon.el);
+        word.className = "md-word"; word.textContent = w.word;
+        a.style.setProperty("--tile", icon.color);
+        a.appendChild(holder); a.appendChild(word); tiles.appendChild(a);
+        icons.push(icon);
+        // the one under the pointer (or with the keyboard focus) sets off as if travelling; the rest idle on the spot
+        function on() { hot = icon; } function off() { if (hot === icon) hot = null; }
+        a.addEventListener("pointerenter", on); a.addEventListener("pointerleave", off);
+        a.addEventListener("focus", on); a.addEventListener("blur", off);
+      }
+      function say() {
+        status.textContent = "";
+        status.appendChild(document.createTextNode(total ? total + (total === 1 ? " word" : " words") + " so far, A to Z · " : "nothing made yet · "));
+        var a = document.createElement("a"); a.href = preview ? "index.html#make" : "/#make"; a.textContent = total ? "make your own" : "make the first";
+        status.appendChild(a);
+      }
+      function load() {
+        more.hidden = true;
+        var ask = preview ? Promise.resolve(window.MADE_MOCK(next)) : fetch("/api/made?from=" + next).then(function (r) { return r.json(); });
+        ask.then(function (d) {
+          if (!d || d.status !== "ok") throw new Error("no list");
+          total = d.total; next = d.next;
+          (d.words || []).forEach(tile);
+          say(); more.hidden = next == null;
+        }).catch(function () { status.textContent = "couldn't load the list right now."; });
+      }
+      more.onclick = load;
+      load();
+
+      if (window.MOTION) {
+        var last = performance.now();
+        requestAnimationFrame(function frame(now) {
+          var dt = Math.min(50, now - last); last = now;
+          icons.forEach(function (icon) { icon.go(now, icon === hot ? dt * .11 : 0); });
+          requestAnimationFrame(frame);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

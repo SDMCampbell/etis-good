@@ -25,6 +25,7 @@ Each shape is one of:
 
 "faces" is the way your drawing faces: right, left, or none for something with no front.
 "name" is what you drew, in one or two lowercase words.
+"singular" is the visitor's word in its singular dictionary form, as one lowercase word: "snakes" gives "snake", "mice" gives "mouse". A word that is already singular, or that has no singular (glass, news, pants), is given back unchanged. The word and its plural share this one drawing.
 
 Decline instead of drawing, by setting "ok" to false, "shapes" to [] and "why" to the reason, when the word is:
 - offensive: a slur, hateful, sexual, or a swear word.
@@ -42,11 +43,12 @@ Reply with the JSON object only.`;
 const PAINT = { type: "string", enum: ["main", "accent", "light", "dark", "none"] };
 const SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["ok", "why", "name", "faces", "move", "color", "accent", "shapes"],
+  required: ["ok", "why", "name", "singular", "faces", "move", "color", "accent", "shapes"],
   properties: {
     ok: { type: "boolean" },
     why: { type: "string", enum: ["", "offensive", "brand", "person"] },
     name: { type: "string" },
+    singular: { type: "string" },
     faces: { type: "string", enum: ["right", "left", "none"] },
     move: { type: "string", enum: MOVES },
     color: { type: "string" },
