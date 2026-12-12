@@ -217,3 +217,45 @@ html.samurai .iai-cut, .war .iai-cut { position: absolute; height: 3px; pointer-
   .site-sub > ul { position: static; border: 0; box-shadow: none; background: none; padding: 0 0 4px; }
   .site-sub > ul a { padding-left: 30px; }
 }
+
+/* ---------- make ----------
+   "make" on the résumé opens a big one-word box; /make/WORD is the résumé built by a swarm of that word.
+   The icon is drawn and moved by make.js; --made is its main colour. */
+@media (max-width: 700px) { .make-word { display: none; } .modes #makeBtn { min-height: 24px; padding: 0 2px; } }   /* stays a two-line bar */
+html.make .swarm-intro-cursor > svg:not(.made) { display: none; }
+html.make .swarm-intro-cursor { filter: none; }
+html.make .made { position: absolute; left: -18px; top: -34px; width: 36px; height: 36px; overflow: visible; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); will-change: transform; }
+html.make .swarm-intro-cursor[data-team="attack"] .made { filter: drop-shadow(0 0 2px #FF5C70) drop-shadow(0 0 5px #FF5C70); }
+html.make .swarm-intro-box { border-radius: 6px; background: color-mix(in srgb, var(--swarm-intro-fg) 7%, transparent); }
+html.make .swarm-intro-badge { display: none; }
+html.make:not(.type-all) .swarm-intro-rest { color: inherit !important; }
+html.make:not(.type-all) .swarm-intro-caret { visibility: hidden; }
+/* until the icon arrives the page is held back, and the loader stands in for it */
+html.making #content { opacity: 0; }
+.make-loader { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; color: var(--dim); font-size: 14px; transition: opacity .35s; }
+.make-loader.is-done { opacity: 0; pointer-events: none; }
+.make-loader p { margin: 0; max-width: 46ch; }
+.make-loader.is-stuck p:first-of-type { color: var(--text); font-size: 16px; }
+.make-loader button { background: none; border: 0; padding: 4px 2px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.make-dots { display: flex; gap: 10px; height: 34px; align-items: flex-end; }
+.make-dots i { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); animation: make-hop .9s ease-in-out infinite; }
+.make-dots i:nth-child(2) { animation-delay: .15s; }
+.make-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes make-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-18px) scaleY(1.15); } 45% { transform: translateY(0) scale(1.2, .75); } }
+/* the one-word box */
+.make-box { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(3px); }
+.make-box[hidden] { display: none; }
+.make-box form { display: grid; justify-items: center; gap: 14px; width: 100%; }
+.make-box label { color: var(--dim); font-size: 14px; }
+.make-box input { width: 100%; padding: 0 0 .06em; border: 0; border-bottom: 2px dashed rgb(57 255 122 / .45); border-radius: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; font-size: 132px; line-height: 1.15; text-align: center; caret-color: var(--hi); }
+.make-box input::placeholder { color: rgb(57 255 122 / .18); }
+.make-box input:focus { outline: none; border-bottom-color: var(--accent); }
+.make-hint { margin: 0; color: var(--dim); font-size: 13px; }
+.make-hint.is-no { color: #FF5C70; animation: make-no .3s; }
+@keyframes make-no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.make-go { padding: 8px 18px; border: 1px solid var(--accent); background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.make-go:hover, .make-go:focus-visible { background: var(--accent); color: var(--bg); }
+.make-out { margin: 0; min-height: 1.6em; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; text-align: center; }
+.make-out a { color: var(--accent); }
+.make-close { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 24px; cursor: pointer; }
+.make-close:hover, .make-close:focus-visible { color: var(--accent); }

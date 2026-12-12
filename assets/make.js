@@ -1,0 +1,236 @@
+// "make": a swarm made of whatever one word the visitor types.
+//
+//   makeBox()        the big one-word box. Letters only, typed by hand (nothing pasted or dropped in), 2-24 of
+//                    them; the visitor gets a link to /make/<word>.
+//   makeFetch(word)  asks the site's Worker for that word's icon (it draws each word once, with an AI, and keeps it).
+//   makeLoader(word) the small loader shown on /make/<word> while that happens, and what to say if it can't.
+//   makeMode(icon)   swarm-intro still moves the cursors and builds the page; this turns each cursor into the icon
+//                    and moves it the way the icon says it gets around: walk, hop, slither, float, fly, swim,
+//                    roll, bounce, scuttle or drift.
+//
+// The icon is data from the Worker ({color, accent, move, faces, shapes}); it is drawn here shape by shape with
+// setAttribute, never as HTML, and anything that isn't a plain number, path or known paint is left out.
+(function () {
+  var SVGNS = "http://www.w3.org/2000/svg", WORD = /^[a-z]{2,24}$/;
+  // On the site a made page is /make/WORD. A preview with no Worker behind it (one that sets window.MAKE_MOCK)
+  // uses #make=WORD on the same page instead, and reloads.
+  function preview() { return !!window.MAKE_MOCK; }
+  function linkFor(word) { return preview() ? "#make=" + word : "/make/" + word; }
+  function home() { return preview() ? location.pathname : "/"; }
+  function el(tag, attrs, text) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+  /* ---------------- the icon ---------------- */
+  var PATH = /^[MLHVCSQTAZmlhvcsqtaz0-9\s,.\-]+$/, HEX = /^#[0-9a-f]{6}$/i;
+  var NAMES = { circle: ["cx", "cy", "r"], ellipse: ["cx", "cy", "rx", "ry"], rect: ["x", "y", "width", "height", "rx"], line: ["x1", "y1", "x2", "y2"] };
+  function paint(v, icon) {
+    return v === "main" ? icon.color : v === "accent" ? icon.accent : v === "light" ? "#EAFFE7" : v === "dark" ? "var(--bg)" : "none";
+  }
+  function drawIcon(icon) {
+    var svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("class", "made"); svg.setAttribute("viewBox", "0 0 32 32"); svg.setAttribute("aria-hidden", "true");
+    (icon.shapes || []).slice(0, 24).forEach(function (s) {
+      var e;
+      if (s.t === "path") { if (typeof s.d !== "string" || !PATH.test(s.d)) return; e = document.createElementNS(SVGNS, "path"); e.setAttribute("d", s.d); }
+      else if (NAMES[s.t] && Array.isArray(s.n)) {
+        e = document.createElementNS(SVGNS, s.t);
+        var ok = NAMES[s.t].every(function (name, i) { var v = Number(s.n[i]); if (!isFinite(v)) return false; e.setAttribute(name, v); return true; });
+        if (!ok) return;
+      } else return;
+      e.setAttribute("fill", paint(s.fill, icon)); e.setAttribute("stroke", paint(s.stroke, icon));
+      var w = Number(s.w); if (isFinite(w) && w > 0) e.setAttribute("stroke-width", Math.min(4, w));
+      svg.appendChild(e);
+    });
+    return svg;
+  }
+  function clean(icon) {
+    return { color: HEX.test(icon.color) ? icon.color : "#39FF7A", accent: HEX.test(icon.accent) ? icon.accent : "#EAFFE7",
+      move: String(icon.move || "walk"), faces: String(icon.faces || "none"), shapes: Array.isArray(icon.shapes) ? icon.shapes : [] };
+  }
+
+  /* ---------------- how each kind of thing moves ----------------
+     Each returns what to add to the figure this frame: x, y (px), rot (degrees), sx, sy (stretch), skew (degrees).
+     s.dist is how far the figure has travelled (px), s.seed a per-figure offset so they don't move in step. */
+  function arc(u) { return 4 * u * (1 - u); }                                   // 0 → 1 → 0 over a hop
+  var MOVES = {
+    walk: function (s, now, moving) {
+      var ph = s.dist / 9;
+      return moving ? { rot: Math.sin(ph) * 7, y: -Math.abs(Math.sin(ph)) * 2.5 } : { sy: 1 + Math.sin(now / 520 + s.seed) * .03 };
+    },
+    hop: function (s, now, moving) {
+      var u = moving ? (s.dist % 46) / 46 : ((now + s.seed * 900) % 2600) / 420, h = moving ? 15 : 6;
+      if (u >= 1) return { sy: 1 + Math.sin(now / 520 + s.seed) * .03 };
+      var land = u < .14 || u > .86;
+      return { y: -arc(u) * h, sy: land ? .84 : 1.08, sx: land ? 1.12 : .95 };
+    },
+    slither: function (s, now, moving) {
+      var ph = moving ? s.dist / 10 : now / 700 + s.seed;
+      return { rot: Math.sin(ph) * (moving ? 9 : 4), y: Math.sin(ph * 2) * (moving ? 1.5 : 0), skew: Math.cos(ph) * (moving ? 12 : 4) };
+    },
+    float: function (s, now) { return { y: Math.sin(now / 520 + s.seed) * 3.5 - 3, rot: Math.max(-12, Math.min(12, s.vx * 45)) }; },
+    fly: function (s, now, moving) {
+      return { y: Math.sin(now / 260 + s.seed) * 2.5 - 5, sy: 1 + Math.sin(now / (moving ? 60 : 130) + s.seed) * .1,
+        rot: Math.max(-16, Math.min(16, Math.abs(s.vx) * 50)) * s.face + Math.max(-14, Math.min(14, s.vy * 40)) * s.face };
+    },
+    swim: function (s, now, moving) {
+      return { y: Math.sin(now / 600 + s.seed) * 2 - 2, rot: Math.sin(now / (moving ? 85 : 260) + s.seed) * (moving ? 9 : 4) + Math.max(-20, Math.min(20, s.vy * 60)) * s.face };
+    },
+    roll: function (s) { return { rot: s.turn, mid: true }; },
+    bounce: function (s, now, moving) {
+      var u = ((now + s.seed * 200) % 620) / 620, land = u < .12 || u > .88;
+      return { y: -arc(u) * (moving ? 14 : 7), sy: land ? .82 : 1.06, sx: land ? 1.14 : .96 };
+    },
+    scuttle: function (s, now, moving) {
+      return moving ? { x: Math.sin(now / 28 + s.seed) * 1.6, rot: Math.sin(now / 45 + s.seed) * 5 } : { sy: 1 + Math.sin(now / 520 + s.seed) * .03 };
+    },
+    drift: function (s, now) { return { x: Math.sin(now / 1100 + s.seed) * 3, y: Math.sin(now / 700 + s.seed) * 3 - 2, rot: Math.sin(now / 900 + s.seed) * 14 }; }
+  };
+
+  window.makeMode = function (raw) {
+    var icon = clean(raw), move = MOVES[icon.move] || MOVES.walk;
+    var root = document.documentElement; root.classList.add("make"); root.style.setProperty("--made", icon.color);
+    var template = drawIcon(icon), sprites = new Map(), raf = 0, last = performance.now();
+    function posOf(c) {
+      var v = /matrix\(([^)]+)\)/.exec(getComputedStyle(c).transform);
+      if (!v) return null; v = v[1].split(","); return [+v[4], +v[5]];
+    }
+    function tick(now) {
+      raf = 0;
+      var dt = Math.max(1, now - last); last = now;
+      document.querySelectorAll(".swarm-intro-cursor").forEach(function (c) {
+        var s = sprites.get(c);
+        if (!s) { s = { svg: template.cloneNode(true), x: null, y: null, vx: 0, vy: 0, face: 1, dist: 0, turn: 0, seed: Math.random() * 6.28, work: 0 }; c.appendChild(s.svg); sprites.set(c, s); }
+        var p = posOf(c); if (!p) return;
+        if (s.x !== null) {
+          var dx = p[0] - s.x, dy = p[1] - s.y;
+          s.vx += (dx / dt - s.vx) * .35; s.vy += (dy / dt - s.vy) * .35;
+          s.dist += Math.hypot(dx, dy); s.turn += dx * 4;                         // roll: a quarter turn every ~22px
+        }
+        s.x = p[0]; s.y = p[1];
+        var moving = Math.hypot(s.vx, s.vy) > .04;
+        if (Math.abs(s.vx) > .03) s.face = s.vx > 0 ? 1 : -1;
+        var st = c.dataset.state, busy = st === "building" || st === "unbuilding" || st === "attacking" || st === "defending";
+        s.work += ((busy ? 1 : 0) - s.work) * .25;                                // at work: swells and shakes with effort
+        var m = move(s, now, moving && !busy);
+        var flip = icon.faces === "right" ? s.face : icon.faces === "left" ? -s.face : 1;
+        if (icon.move === "roll") flip = 1;
+        var k = 1 + s.work * .14, rot = (m.rot || 0) + s.work * Math.sin(now / 38 + s.seed) * 7;
+        s.svg.style.transformOrigin = m.mid ? "50% 56%" : "50% 94%";
+        s.svg.style.transform = "translate(" + (m.x || 0).toFixed(2) + "px," + (m.y || 0).toFixed(2) + "px) rotate(" + rot.toFixed(2) + "deg) skewX(" + (m.skew || 0).toFixed(2) +
+          "deg) scale(" + ((m.sx || 1) * k * flip).toFixed(3) + "," + ((m.sy || 1) * k).toFixed(3) + ")";
+      });
+      sprites.forEach(function (s, c) { if (!c.isConnected) sprites.delete(c); });
+      if (document.querySelector(".swarm-intro-cursor")) raf = requestAnimationFrame(tick);
+    }
+    function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+    // each piece of the page lights up in the icon's colour as it is built
+    function lit(e) {
+      if (e.animate) e.animate([{ filter: "brightness(2.2) drop-shadow(0 0 6px " + icon.color + ")" }, { filter: "none" }], { duration: 380, easing: "ease-out" });
+    }
+    new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        if (m.type === "childList") m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-cursor")) wake(); });
+        else if (!m.target.hasAttribute("data-swarm-intro-pending")) lit(m.target);
+      });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-swarm-intro-pending"] });
+    wake();
+  };
+
+  /* ---------------- asking for a word's icon ---------------- */
+  window.makeFetch = function (word) {
+    if (window.MAKE_MOCK) return Promise.resolve(window.MAKE_MOCK(word));       // previews with no Worker behind them
+    var url = "/api/make/" + word, tries = 0, posted = false;
+    function read(r) { return r.json().catch(function () { return { status: "error" }; }); }
+    function post() { posted = true; return fetch(url, { method: "POST" }).then(read).then(next); }
+    function next(d) {
+      if (d.status === "none") return posted ? { status: "error" } : post();
+      if (d.status !== "pending") return d;
+      if (++tries > 40) return { status: "error" };                              // someone else is making it: wait for them
+      return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return fetch(url); }).then(read).then(next);
+    }
+    return fetch(url).then(read).then(next).catch(function () { return { status: "error" }; });
+  };
+
+  /* ---------------- the loader on /make/<word> ---------------- */
+  var SORRY = {
+    offensive: "not that one.",
+    brand: "that's somebody's brand or character, and everything here is an original design.",
+    person: "no real people.",
+    unclear: "couldn't picture that one."
+  };
+  window.makeLoader = function (word) {
+    var box = el("div", { "class": "make-loader", role: "status" });
+    var dots = el("div", { "class": "make-dots", "aria-hidden": "true" }); dots.appendChild(el("i")); dots.appendChild(el("i")); dots.appendChild(el("i"));
+    var line = el("p", {}, "making " + word);
+    box.appendChild(dots); box.appendChild(line); document.body.appendChild(box);
+    return {
+      done: function () { box.classList.add("is-done"); setTimeout(function () { box.remove(); }, 400); },
+      fail: function (d) {
+        dots.remove(); box.classList.add("is-stuck"); box.setAttribute("role", "alert");
+        line.textContent = d.status === "refused" ? (SORRY[d.why] || SORRY.unclear) : String(d.message || "the maker is offline right now.").toLowerCase();
+        var again = el("button", { type: "button" }, "try another word"); again.onclick = function () { window.makeBox(); };
+        var plain = el("a", { href: home() }, "the plain résumé");
+        if (preview()) plain.onclick = function (e) { e.preventDefault(); location.hash = ""; location.reload(); };
+        var more = el("p", { "class": "make-next" }); more.appendChild(again); more.appendChild(document.createTextNode(" · ")); more.appendChild(plain);
+        box.appendChild(more);
+      }
+    };
+  };
+
+  /* ---------------- the one-word box ---------------- */
+  var box = null;
+  window.makeBox = function () {
+    if (box) { box.hidden = false; box.querySelector("input").focus(); return; }
+    box = el("div", { "class": "make-box", role: "dialog", "aria-modal": "true", "aria-label": "Make a swarm from one word" });
+    var close = el("button", { type: "button", "class": "make-close", "aria-label": "Close" }, "×");
+    var form = el("form", { novalidate: "" });
+    var lead = el("label", { "for": "makeWord" }, "make the swarm out of");
+    var input = el("input", { id: "makeWord", type: "text", maxlength: "24", autocomplete: "off", autocapitalize: "none", autocorrect: "off",
+      spellcheck: "false", enterkeyhint: "go", placeholder: "word", "aria-describedby": "makeHint" });
+    var hint = el("p", { id: "makeHint", "class": "make-hint" }, "one word · letters only · typed, not pasted");
+    var go = el("button", { type: "submit", "class": "make-go" }, "make it");
+    var out = el("p", { "class": "make-out", "aria-live": "polite" });
+    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(go); form.appendChild(out);
+    box.appendChild(close); box.appendChild(form); document.body.appendChild(box);
+
+    var RULES = hint.textContent, back = 0;
+    function nudge(text) {                                                       // the rule that was just broken, for a moment
+      hint.textContent = text; hint.classList.remove("is-no"); void hint.offsetWidth; hint.classList.add("is-no");
+      clearTimeout(back); back = setTimeout(function () { hint.textContent = RULES; hint.classList.remove("is-no"); }, 2200);
+    }
+    function fit() {                                                             // long words shrink to stay on one line
+      var n = Math.max(4, input.value.length || 4);
+      input.style.fontSize = Math.max(22, Math.min(132, innerWidth * .9 / (n * .62))) + "px";
+    }
+    function shut() { box.hidden = true; }
+    // nothing but typing gets in: no paste, no drop, no spaces, digits or symbols
+    input.addEventListener("paste", function (e) { e.preventDefault(); nudge("no pasting · type it"); });
+    input.addEventListener("drop", function (e) { e.preventDefault(); nudge("no pasting · type it"); });
+    input.addEventListener("dragover", function (e) { e.preventDefault(); });
+    input.addEventListener("beforeinput", function (e) {
+      if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType || "")) { e.preventDefault(); nudge("no pasting · type it"); }
+    });
+    input.addEventListener("input", function () {
+      var raw = input.value, v = raw.toLowerCase().replace(/[^a-z]/g, "").slice(0, 24);
+      if (v !== raw.toLowerCase()) nudge(/\s/.test(raw) ? "one word · no spaces" : "letters only · a to z");
+      if (v !== raw) input.value = v;
+      out.textContent = ""; go.hidden = false; fit();
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var word = input.value;
+      if (!WORD.test(word)) { nudge(word.length < 2 ? "at least two letters" : "letters only · a to z"); input.focus(); return; }
+      var a = el("a", { href: linkFor(word) }, location.host + "/make/" + word);
+      if (preview()) a.onclick = function (e) { e.preventDefault(); location.hash = "make=" + word; location.reload(); };
+      out.textContent = "your page: "; out.appendChild(a); go.hidden = true; a.focus();
+    });
+    close.onclick = shut;
+    box.addEventListener("click", function (e) { if (e.target === box) shut(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || box.hidden) return;
+      shut(); e.stopImmediatePropagation(); e.preventDefault();                  // ...and doesn't also skip the swarm
+      var b = document.getElementById("makeBtn"); if (b) b.focus();
+    }, true);
+    addEventListener("resize", fit);
+    fit(); input.focus();
+  };
+})();

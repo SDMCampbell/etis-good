@@ -12,3 +12,7 @@ node_modules/
 dist/
 .env
 .env.*
+
+# Cloudflare local state and local-only settings
+.wrangler/
+.dev.vars

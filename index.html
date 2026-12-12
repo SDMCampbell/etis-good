@@ -21,8 +21,11 @@
        play the animation anyway (remembered as motion=on) or see the page without it (remembered as motion=off).
        This mirrors swarm-intro's own preload, but with that opt-in: it keeps the page blank until the intro starts. -->
   <!-- Mode: from a #mode=NAME link, else the last one picked, else normal. Sets html[data-mode] for the background. -->
-  <script>window.MODES=["normal","samurai","robot","wizard","ninja"];window.MODE=(function(){var m=(location.hash.match(/mode=(\w+)/)||[])[1];if(MODES.indexOf(m)<0){try{m=localStorage.getItem("mode")}catch(e){}}if(m==="mech")m="robot";return MODES.indexOf(m)<0?"normal":m})();document.documentElement.setAttribute("data-mode",window.MODE);</script>
-  <script>window.MOTION=(function(){try{var m=localStorage.getItem("motion");if(m==="on")return true;if(m==="off")return false}catch(e){}return !matchMedia("(prefers-reduced-motion: reduce)").matches})();(function(){try{if(!window.MOTION&&localStorage.getItem("motion")!=="off")document.documentElement.classList.add("motion-gate")}catch(e){if(!window.MOTION)document.documentElement.classList.add("motion-gate")}})();(function(){try{if(!window.MOTION)return;var d=document.documentElement;d.setAttribute("data-swarm-intro","");var s=document.createElement("style");s.id="swarm-intro-preload";s.textContent="html[data-swarm-intro] body>*{opacity:0;animation:swarm-intro-failsafe 0s 4s forwards}@keyframes swarm-intro-failsafe{to{opacity:1}}";document.head.appendChild(s);}catch(e){}})();</script>
+  <!-- Make: at /make/WORD (or #make=WORD on a preview with no Worker) the swarm is made of that word. The page waits,
+       behind a small loader, for the word's icon before it builds; the mode is "make" and isn't remembered. -->
+  <script>window.MAKE=(function(){var m=/\/make\/([a-z]{2,24})\/?$/.exec(location.pathname)||/[#&]make=([a-z]{2,24})(&|$)/.exec(location.hash);return m?m[1]:null})();</script>
+  <script>window.MODES=["normal","samurai","robot","wizard","ninja"];window.MODE=window.MAKE?"make":(function(){var m=(location.hash.match(/mode=(\w+)/)||[])[1];if(MODES.indexOf(m)<0){try{m=localStorage.getItem("mode")}catch(e){}}if(m==="mech")m="robot";return MODES.indexOf(m)<0?"normal":m})();document.documentElement.setAttribute("data-mode",window.MODE);</script>
+  <script>window.MOTION=(function(){try{var m=localStorage.getItem("motion");if(m==="on")return true;if(m==="off")return false}catch(e){}return !matchMedia("(prefers-reduced-motion: reduce)").matches})();(function(){try{if(!window.MOTION&&localStorage.getItem("motion")!=="off")document.documentElement.classList.add("motion-gate")}catch(e){if(!window.MOTION)document.documentElement.classList.add("motion-gate")}})();(function(){try{if(!window.MOTION)return;var d=document.documentElement;if(window.MAKE){d.classList.add("making");return}d.setAttribute("data-swarm-intro","");var s=document.createElement("style");s.id="swarm-intro-preload";s.textContent="html[data-swarm-intro] body>*{opacity:0;animation:swarm-intro-failsafe 0s 4s forwards}@keyframes swarm-intro-failsafe{to{opacity:1}}";document.head.appendChild(s);}catch(e){}})();</script>
 </head>
 <body>
   <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
@@ -30,7 +33,7 @@
     <p id="motionMsg"><span class="gate-only">This page is animated, and </span><span class="gate-off">animation is off because </span>your device is set to reduce motion<span class="gate-only">.</span></p>
     <p class="motion-choices"><button type="button" id="motionOn">play it anyway</button><span class="gate-only"> <button type="button" id="motionOff">show it without animation</button></span></p>
   </div>
-  <nav class="modes" aria-label="Display mode">mode: <button type="button" data-mode="normal">normal</button> <button type="button" data-mode="samurai">samurai</button> <button type="button" data-mode="robot">robot</button> <button type="button" data-mode="wizard">wizard</button> <button type="button" data-mode="ninja">ninja</button>
+  <nav class="modes" aria-label="Display mode">mode: <button type="button" data-mode="normal">normal</button> <button type="button" data-mode="samurai">samurai</button> <button type="button" data-mode="robot">robot</button> <button type="button" data-mode="wizard">wizard</button> <button type="button" data-mode="ninja">ninja</button> <button type="button" id="makeBtn" aria-haspopup="dialog" title="Make the swarm out of any one word">make</button>
     <label class="swarm-size" title="How many in the swarm (1-30): click to type a number, or use the arrow keys">swarm: <input type="number" id="swarmSize" min="1" max="30" step="1" inputmode="numeric" aria-label="Swarm size, 1 to 30"></label>
     <label class="type-all"><input type="checkbox" id="typeAll"> type</label>
     <label class="type-all"><input type="checkbox" id="fightOn"> fight</label>
@@ -47,6 +50,7 @@
   <script src="assets/robot.js"></script>
   <script src="assets/wizard.js"></script>
   <script src="assets/ninja.js"></script>
+  <script src="assets/make.js"></script>
   <script>
     // Modes: each one is a different way of using the swarm library to show the content.
     // Picked with the switch at the top right (remembered) or a link ending in #mode=NAME.
@@ -56,11 +60,22 @@
       b.onclick = function () {
         // the hash carries the choice through the reload (storage isn't available everywhere, e.g. sandboxed frames)
         try { localStorage.setItem("mode", b.dataset.mode); } catch (e) {}
+        // from a made page (/make/WORD), picking a mode goes back to the résumé itself
+        if (/\/make\//.test(location.pathname)) { location.href = "/#mode=" + b.dataset.mode; return; }
         // ...along with anything else in it (a fight=1 from a link)
-        var rest = location.hash.replace(/^#/, "").split("&").filter(function (p) { return p && !/^mode=/.test(p); });
+        var rest = location.hash.replace(/^#/, "").split("&").filter(function (p) { return p && !/^(mode|make)=/.test(p); });
         location.hash = ["mode=" + b.dataset.mode].concat(rest).join("&"); location.reload();
       };
     });
+
+    // "make": opens the one-word box (assets/make.js). On a made page the button shows the word.
+    var makeBtn = document.getElementById("makeBtn");
+    makeBtn.onclick = function () { makeBox(); };
+    if (window.MAKE) {                                           // (the word is dropped on a narrow screen, to keep the bar to two lines)
+      makeBtn.setAttribute("aria-pressed", "true"); makeBtn.setAttribute("aria-label", "make: " + window.MAKE);
+      var mw = document.createElement("span"); mw.className = "make-word"; mw.textContent = ": " + window.MAKE; makeBtn.appendChild(mw);
+    }
+    if (/(^|[#&])make($|&)/.test(location.hash)) makeBox();     // a link ending in #make opens the box
 
     if (!window.MOTION) {
       var note = document.getElementById("motionNote"); note.hidden = false;
@@ -75,7 +90,7 @@
       if (MODE === "ninja") ninjaMode();
       // Swarm size: swarm-intro takes its cursor count at start-up and can't add cursors to a running build,
       // so changing the number tears the current swarm down and rebuilds the page with the new count.
-      var narrow = innerWidth < 768, size = narrow ? 8 : 14, intro = null;
+      var narrow = innerWidth < 768, size = narrow ? 8 : 14, intro = null, made = null;
 
       // What a cursor does when it has nothing to build (the swarm now stays on screen after the page is built).
       // Each returns where to go next ({x, y} in page coordinates, ms to get there, wait before asking again),
@@ -164,6 +179,7 @@
         slots = new Map();
         if (intro) intro.destroy();
         intro = swarmIntro({ root: "#content", logo: first ? RESUME.handle : false, respectReducedMotion: false,
+          color: made ? made.color : undefined,          // a made swarm's boxes and sparks take its icon's colour
           cursors: size, maxCursors: Math.min(30, Math.max(size, narrow ? 14 : 24)),
           persist: true, idle: IDLE[MODE], type: typeAll ? "all" : MODE === "normal", fight: fightOn,
           // samurai build with an iaijutsu strike: crouch at the corner first, and sheathe before the element appears
@@ -221,7 +237,16 @@
         else if (e.key === "Escape") { e.stopPropagation(); sizeBox.value = size; sizeBox.blur(); }
       };
       sizeBox.onfocus = function () { sizeBox.select(); };
-      launch(true);
+      // A made page waits for its word's icon first (a small loader meanwhile), then builds as usual with the swarm
+      // drawn as that icon. If the word can't be made, the loader says why and offers another go.
+      if (window.MAKE) {
+        var loader = makeLoader(window.MAKE);
+        makeFetch(window.MAKE).then(function (d) {
+          if (d.status !== "ready") { loader.fail(d); return; }
+          made = d; makeMode(d); launch(true);
+          document.documentElement.classList.remove("making"); loader.done();
+        });
+      } else launch(true);
     }
   </script>
 </body>

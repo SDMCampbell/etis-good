@@ -16,7 +16,35 @@ assets/robot.js          the "robot" mode
 assets/site.css          styles
 assets/og.png            share image
 sw.js                    removes the old site's service worker for returning visitors
+assets/make.js           "make": the one-word box, the loader, and the swarm drawn as a made icon
+worker/index.js          the Worker: /make/WORD and /api/make/WORD (everything else is still static files)
+worker/maker.js          asks the AI for a word's icon (or answers from samples, with MAKER = "mock")
+worker/check.js          rebuilds the AI's answer from allowed shapes, numbers and colours before it's kept
+worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
+wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
+.assetsignore            the files here that aren't part of the website
 ```
+
+## Make
+
+**make**, next to the modes, opens a big box that takes one word: 2 to 24 letters, typed by hand. Spaces, digits and symbols are dropped as they're typed, and pasting or dropping text in is refused. Enter gives a link to `/make/WORD`. That page is the résumé built by a swarm of the word: `/make/snakes` is built by snakes.
+
+How it works:
+
+1. `/make/WORD` is answered by the Worker with the résumé page itself. The page holds its content back behind a small loader (three hopping squares) and asks `/api/make/WORD` for the word's icon.
+2. The first time anyone asks for a word, the Worker asks an AI (Claude, through the Anthropic API) to draw it: a few shapes on a 32 x 32 canvas, two colours, which way it faces, and how it gets around (walk, hop, slither, float, fly, swim, roll, bounce, scuttle or drift). The answer is kept in a Cloudflare KV store, so every later visit to that link is instant and costs nothing.
+3. `assets/make.js` draws the icon on every cursor and moves it the way the icon says: snakes slither, frogs hop, ghosts float. Type, fight, swarm size and click-to-rebuild all work as in the other modes.
+
+Guard rails:
+
+- **Nothing the AI returns is trusted.** `worker/check.js` rebuilds the icon from a short list of allowed shapes, clamped numbers and `#rrggbb` colours, and the page draws it with `setAttribute`, never as HTML.
+- **Words that shouldn't be drawn are refused**, and the refusal is kept so asking again costs nothing: offensive words, the names of brands, products and characters (every design here is original), and real people's names. The optional `BLOCKLIST` variable (comma-separated) refuses words without asking the AI at all.
+- **New words are capped**: `VISITOR_NEW_WORDS_PER_HOUR` per visitor and `DAILY_NEW_WORDS` for the whole site, both in `wrangler.jsonc`. Visitors are counted by a hash of their address that changes daily; no addresses are stored.
+- Only the site's own page can ask for a new word, and made pages are marked `noindex`.
+
+Setting it up (once): the Worker needs the secret `ANTHROPIC_API_KEY`, added in the Cloudflare dashboard under the Worker's Settings, Variables and Secrets (type: Secret). It must never be committed. The KV store (`MADE`) is created by the first deploy.
+
+Trying it locally, with no AI and no cost: `npx wrangler dev --var MAKER:mock`, then open `/make/snakes` (also cats, ghosts, frogs, fish, birds, crabs, balls; any other word gets a blob; `badword` and `brandname` are refused).
 
 ## Modes
 

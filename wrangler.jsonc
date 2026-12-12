@@ -1,0 +1,23 @@
+// How Cloudflare runs the site. The pages are static files served from this folder; worker/index.js handles
+// only /make/<word> and /api/make/<word> (the "make" option on the résumé page).
+{
+  "name": "etis-good",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/make", "/make/*", "/api/*"]
+  },
+  // Where made words are kept. Cloudflare creates this store on the first deploy.
+  "kv_namespaces": [{ "binding": "MADE" }],
+  "vars": {
+    // "claude" asks the Anthropic API (needs the ANTHROPIC_API_KEY secret, set in the Cloudflare dashboard);
+    // "mock" answers from worker/samples.js with no AI and no cost.
+    "MAKER": "claude",
+    "MAKE_MODEL": "claude-sonnet-5-5",
+    // limits on brand-new words (a word already made costs nothing to show again)
+    "VISITOR_NEW_WORDS_PER_HOUR": "5",
+    "DAILY_NEW_WORDS": "40"
+  }
+}

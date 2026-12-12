@@ -1,0 +1,14 @@
+# Files in this folder that are not part of the website
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.assetsignore
+.wrangler
+.dev.vars
+node_modules
+worker
+wrangler.jsonc
+package.json
+package-lock.json
+README.md
