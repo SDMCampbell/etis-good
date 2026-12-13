@@ -4,6 +4,8 @@
 //                    them; "make it" goes straight to /make/<word>, whose loader shows the link to the page. The word has to be a real noun: the Worker's AI
 //                    declines anything else, and the loader says so.
 //   makeFetch(word)  asks the site's Worker for that word's icon (it draws each word once, with an AI, and keeps it).
+//   makeRemake(word) "remake" on the made page: notes, for this tab only, that the next visit to the word's page
+//                    should ask for it to be drawn again. makeFetch picks the note up, once.
 //   makeLoader(word) the small loader shown on /make/<word> while that happens, and what to say if it can't.
 //   makeMode(icon)   swarm-intro still moves the cursors and builds the page; this turns each cursor into the icon
 //                    and moves it the way the icon says it gets around: walk, hop, slither, float, fly, swim,
@@ -179,7 +181,14 @@
   };
 
   /* ---------------- asking for a word's icon ---------------- */
+  // A remake is asked for by a note in this tab's storage, never by the address: a link that remade a word every
+  // time it was opened would be an expensive thing to share.
+  var NOTE = "remake";
+  window.makeRemake = function (word) { try { sessionStorage.setItem(NOTE, word); return sessionStorage.getItem(NOTE) === word; } catch (e) { return false; } };
+  function takeRemake(word) { try { var w = sessionStorage.getItem(NOTE); if (w) sessionStorage.removeItem(NOTE); return w === word; } catch (e) { return false; } }
+
   window.makeFetch = function (word) {
+    var again = takeRemake(word);
     if (window.MAKE_MOCK) return Promise.resolve(window.MAKE_MOCK(word));       // previews with no Worker behind them
     var url = "/api/make/" + word, tries = 0, posted = false;
     function read(r) { return r.json().catch(function () { return { status: "error" }; }); }
@@ -190,6 +199,7 @@
       if (++tries > 40) return { status: "error" };                              // someone else is making it: wait for them
       return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return fetch(url); }).then(read).then(next);
     }
+    if (again) { posted = true; return fetch(url + "?remake=1", { method: "POST" }).then(read).then(next).catch(function () { return { status: "error", kept: true }; }); }
     return fetch(url).then(read).then(next).catch(function () { return { status: "error" }; });
   };
 
@@ -217,6 +227,10 @@
         line.textContent = d.status === "refused" ? (SORRY[d.why] || SORRY.unclear) : String(d.message || "the maker is offline right now.").toLowerCase();
         var again = el("button", { type: "button" }, "try another word"); again.onclick = function () { window.makeBox(); };
         var plain = el("a", { href: home() }, "the plain résumé");
+        if (d.kept) {                                                            // a remake that didn't happen: the old one is still there to see
+          var before = el("button", { type: "button" }, "see the one from before"); before.onclick = function () { location.reload(); };
+          var first = el("p", { "class": "make-next" }); first.appendChild(before); box.appendChild(first);
+        }
         if (preview()) plain.onclick = function (e) { e.preventDefault(); location.hash = ""; location.reload(); };
         var more = el("p", { "class": "make-next" }); more.appendChild(again); more.appendChild(document.createTextNode(" · ")); more.appendChild(plain);
         box.appendChild(more);

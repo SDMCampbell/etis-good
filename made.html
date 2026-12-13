@@ -14,17 +14,33 @@
   <link rel="stylesheet" href="assets/site.css">
   <style>
     /* Made already: every word that has been made into a swarm (the "make" option on the résumé), A to Z. Each tile
-       is the word and its icon, and links to that word's page. The icons come from /api/made and are drawn by make.js. */
+       is the word and its icon, linking to that word's page, with the date it was last made and a "remake" button
+       (which asks first, then has the word drawn again from scratch). The icons come from /api/made and are drawn
+       by make.js. */
     body.made-page { font-size: 13px; }
     .md-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 18px 6px; position: relative; z-index: 2; }
     .md-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
     .md-top .site-menu { margin-left: auto; }
     #status { margin: 0; padding: 0 18px 14px; color: var(--dim); min-height: 1.6em; }
     #status a { color: var(--accent); }
-    #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
-    .md-tile { display: grid; justify-items: center; gap: 10px; padding: 18px 8px 12px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); color: var(--text); text-decoration: none; overflow: hidden; }
-    .md-tile:hover, .md-tile:focus-visible { border-color: var(--tile, var(--accent)); background: color-mix(in srgb, var(--tile, var(--accent)) 8%, rgb(5 8 6 / .8)); outline: none; }
-    .md-tile:hover .md-word, .md-tile:focus-visible .md-word { color: var(--hi); }
+    #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
+    .md-tile { display: grid; justify-items: center; gap: 6px; padding: 0 8px 10px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); overflow: hidden; }
+    .md-tile:hover, .md-tile:focus-within { border-color: var(--tile, var(--accent)); background: color-mix(in srgb, var(--tile, var(--accent)) 8%, rgb(5 8 6 / .8)); }
+    .md-link { display: grid; justify-items: center; gap: 10px; width: 100%; padding: 18px 0 4px; color: var(--text); text-decoration: none; }
+    .md-link:focus-visible { outline: 1px dashed var(--tile, var(--accent)); outline-offset: -4px; }
+    .md-tile:hover .md-word, .md-link:focus-visible .md-word { color: var(--hi); }
+    .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .md-remake { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid rgb(57 255 122 / .25); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
+    .md-remake:hover, .md-remake:focus-visible { color: var(--bg); background: var(--tile, var(--accent)); border-color: var(--tile, var(--accent)); outline: none; }
+    /* "remake WORD?": asked before anything is redrawn */
+    .md-ask { max-width: min(92vw, 440px); padding: 22px 24px 18px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+    .md-ask::backdrop { background: rgb(5 8 6 / .8); }
+    .md-ask h2 { margin: 0 0 10px; font-size: 16px; color: var(--hi); }
+    .md-ask p { margin: 0 0 14px; color: var(--dim); line-height: 1.5; }
+    .md-ask-row { display: flex; gap: 10px; justify-content: flex-end; margin: 0; }
+    .md-ask button { font: inherit; padding: 7px 16px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
+    .md-ask button:hover, .md-ask button:focus-visible { background: var(--accent); color: var(--bg); outline: none; }
+    .md-ask #askNo { border-color: rgb(57 255 122 / .35); color: var(--dim); }
     .md-icon { display: block; width: 56px; height: 56px; }
     .md-icon .made { display: block; width: 56px; height: 56px; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
     .md-word { max-width: 100%; color: var(--dim); overflow-wrap: anywhere; text-align: center; }
@@ -42,6 +58,11 @@
   <p id="status" aria-live="polite">loading…</p>
   <main id="tiles"></main>
   <p class="md-more"><button type="button" id="more" hidden>show more</button></p>
+  <dialog id="ask" class="md-ask" aria-labelledby="askTitle">
+    <h2 id="askTitle">remake <span id="askWord"></span>?</h2>
+    <p>its icon and the way it behaves will be drawn again from scratch, and what's there now is replaced for everyone. this may take a couple seconds while we let an API cook...</p>
+    <p class="md-ask-row"><button type="button" id="askNo">cancel</button> <button type="button" id="askYes">remake it</button></p>
+  </dialog>
 
   <script>window.MODE = "normal"; /* motion: the visitor's choice from the résumé page ("play it anyway" / "without animation") wins over the device setting */ window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })();</script>
   <script src="assets/menu.js"></script>
@@ -56,20 +77,50 @@
       var tiles = document.getElementById("tiles"), status = document.getElementById("status"), more = document.getElementById("more");
       var icons = [], hot = null, total = 0, next = 0;
 
+      // "last made": the day in the visitor's own calendar when the time is known, else the day that was stored
+      function when(w) {
+        var d = w.at ? new Date(w.at) : /^\d{4}-\d\d-\d\d$/.test(w.made || "") ? new Date(+w.made.slice(0, 4), +w.made.slice(5, 7) - 1, +w.made.slice(8, 10)) : null;
+        return d && !isNaN(d) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+      }
       function tile(w) {
         if (!/^[a-z]{2,24}$/.test(w.word)) return;
-        var a = document.createElement("a"); a.className = "md-tile"; a.href = pageFor(w.word);
+        var box = document.createElement("div"); box.className = "md-tile";
+        var a = document.createElement("a"); a.className = "md-link"; a.href = pageFor(w.word);
         var icon = makeIcon(w), holder = document.createElement("span"), word = document.createElement("span");
         holder.className = "md-icon"; holder.appendChild(icon.el);
         word.className = "md-word"; word.textContent = w.word;
-        a.style.setProperty("--tile", icon.color);
-        a.appendChild(holder); a.appendChild(word); tiles.appendChild(a);
+        box.style.setProperty("--tile", icon.color);
+        a.appendChild(holder); a.appendChild(word); box.appendChild(a);
+        var day = when(w);
+        if (day) { var date = document.createElement("span"); date.className = "md-date"; date.textContent = "last made: " + day; box.appendChild(date); }
+        var re = document.createElement("button"); re.type = "button"; re.className = "md-remake"; re.textContent = "remake";
+        re.setAttribute("aria-label", "remake " + w.word); re.onclick = function () { ask(w.word, re); };
+        box.appendChild(re); tiles.appendChild(box);
         icons.push(icon);
         // the one under the pointer (or with the keyboard focus) sets off as if travelling; the rest idle on the spot
         function on() { hot = icon; } function off() { if (hot === icon) hot = null; }
-        a.addEventListener("pointerenter", on); a.addEventListener("pointerleave", off);
+        box.addEventListener("pointerenter", on); box.addEventListener("pointerleave", off);
         a.addEventListener("focus", on); a.addEventListener("blur", off);
       }
+      // "remake": asks first. Then the word's own page is opened with a note (kept for this tab only) to draw it
+      // again, so the remake is watched there, behind the usual loader. The note isn't part of the link.
+      var dlg = document.getElementById("ask"), asking = null, from = null;
+      function ask(word, button) {
+        asking = word; from = button; document.getElementById("askWord").textContent = word;
+        if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+        document.getElementById("askNo").focus();
+      }
+      function shut() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (from) from.focus(); asking = null; }
+      document.getElementById("askNo").onclick = shut;
+      dlg.addEventListener("click", function (e) { if (e.target === dlg) shut(); });       // a click outside the box
+      document.getElementById("askYes").onclick = function () {
+        var word = asking, go = function () { location.href = pageFor(word); };
+        if (!word) return;
+        if (preview || makeRemake(word)) return go();
+        // no storage in this browser for the note: ask for the remake from here, then go and see it
+        var yes = document.getElementById("askYes"); yes.disabled = true; yes.textContent = "remaking…";
+        fetch("/api/make/" + word + "?remake=1", { method: "POST" }).then(go, go);
+      };
       function say() {
         status.textContent = "";
         status.appendChild(document.createTextNode(total ? total + (total === 1 ? " word" : " words") + " so far, A to Z · " : "nothing made yet · "));

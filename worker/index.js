@@ -3,6 +3,7 @@
 //   /make/<word>        the résumé page, told to build itself with a swarm of <word>s (index.html does the rest)
 //   /api/make/<word>    GET: the stored icon for a word, or {status: "none"} if nobody has made it yet
 //                       POST: make it now (asks the AI once, checks what comes back, stores it for good)
+//                       POST ...?remake=1: draw a made word again from scratch and replace what's stored
 //   /api/made           GET: the icons made so far, A to Z, a page at a time (for the "made already" page, /made)
 //
 // A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't
@@ -61,10 +62,15 @@ async function api(raw, req, env) {
   const word = raw.toLowerCase();
   if (!WORD.test(word)) return json({ status: "bad", message: "One word, 2 to 24 letters." }, 400);
   if (!env.MADE) return json({ status: "error", message: "The maker has no storage yet." }, 503);
+  // POST ...?remake=1 (the "remake" button on the made page): draw a word that's already made again, from scratch
+  const again = req.method === "POST" && new URL(req.url).searchParams.get("remake") === "1";
 
   let stored = await find(env, word);
-  if (stored && stored.status === "ready" && !stored.attack) stored = await behave(env, stored);
-  if (stored) return json(stored, 200, stored.status === "ready" ? { "cache-control": "public, max-age=300" } : {});
+  const remake = again && stored && stored.status === "ready";
+  if (stored && !remake) {
+    if (stored.status === "ready" && !stored.attack) stored = await behave(env, stored);
+    return json(stored);
+  }
   if (req.method === "GET" || req.method === "HEAD") {
     return (await env.MADE.get("p:" + word)) ? json({ status: "pending" }, 202) : json({ status: "none" });
   }
@@ -74,44 +80,57 @@ async function api(raw, req, env) {
   const site = req.headers.get("sec-fetch-site"), origin = req.headers.get("origin");
   if ((site && site !== "same-origin") || (origin && origin !== new URL(req.url).origin)) return json({ status: "bad" }, 403);
 
-  if (blocked(word, env)) return keep(env, word, { status: "refused", word, why: "offensive" });
-  if (gibberish(word)) return keep(env, word, { status: "refused", word, why: "notword" });
-  // already made in its other number (snake for snakes, or snakes for snake)? Then it's the same icon, at no cost.
-  const kin = await related(env, word);
-  if (kin) return point(env, word, kin.status === "ready" && !kin.attack ? await behave(env, kin) : kin);
-  if (await env.MADE.get("p:" + word)) return json({ status: "pending" }, 202);     // someone else is making it right now
+  const key = remake ? stored.word : word;                  // a remake goes to wherever the icon is kept (snake, for snakes)
+  if (!remake) {
+    if (blocked(word, env)) return keep(env, word, { status: "refused", word, why: "offensive" });
+    if (gibberish(word)) return keep(env, word, { status: "refused", word, why: "notword" });
+    // already made in its other number (snake for snakes, or snakes for snake)? Then it's the same icon, at no cost.
+    const kin = await related(env, word);
+    if (kin) return point(env, word, kin.status === "ready" && !kin.attack ? await behave(env, kin) : kin);
+  }
+  if (await env.MADE.get("p:" + key)) return json({ status: "pending" }, 202);      // someone else is making it right now
 
-  // limits on new words: per visitor per hour, and per day for the whole site
+  // limits on words drawn (new ones and remakes alike): per visitor per hour, and per day for the whole site
   const now = new Date(), day = now.toISOString().slice(0, 10), hour = now.toISOString().slice(0, 13);
   const who = "v:" + hour + ":" + (await hash((req.headers.get("cf-connecting-ip") || "local") + "|" + day));
   const [mine, today] = (await Promise.all([env.MADE.get(who), env.MADE.get("d:" + day)])).map((n) => +n || 0);
   const perVisitor = +env.VISITOR_NEW_WORDS_PER_HOUR || 5, perDay = +env.DAILY_NEW_WORDS || 40;
-  if (mine >= perVisitor) return json({ status: "limit", scope: "you", message: "That's enough new words from you for now. Try again in an hour." }, 429);
-  if (today >= perDay) return json({ status: "limit", scope: "site", message: "The maker has made its fill for today. Try again tomorrow." }, 429);
+  const kept = remake ? { kept: true } : {};                // tells the page the icon from before is still there
+  if (mine >= perVisitor) return json({ status: "limit", scope: "you", message: "That's enough words from you for now. Try again in an hour.", ...kept }, 429);
+  if (today >= perDay) return json({ status: "limit", scope: "site", message: "The maker has made its fill for today. Try again tomorrow.", ...kept }, 429);
 
   await Promise.all([
-    env.MADE.put("p:" + word, "1", { expirationTtl: 60 }),
+    env.MADE.put("p:" + key, "1", { expirationTtl: 60 }),
     env.MADE.put(who, String(mine + 1), { expirationTtl: 3600 }),
     env.MADE.put("d:" + day, String(today + 1), { expirationTtl: 172800 })
   ]);
+  const stamp = { made: day, at: now.toISOString() };       // "last made", for the made page
   try {
-    const { answer, cost } = await ask(word, env);
+    const { answer, cost } = await ask(key, env);
+    if (remake) {
+      // A remake only ever swaps one drawing for another: if the AI declines this time, or its drawing doesn't
+      // pass, the one from before stays.
+      const fresh = answer && answer.ok !== false ? check(answer) : null;
+      if (!fresh) throw new Error("the remake gave nothing to keep");
+      if (cost) fresh.cost = cost;
+      return keep(env, key, { status: "ready", word: key, ...stamp, first: stored.first || stored.made, remade: (+stored.remade || 0) + 1, ...fresh });
+    }
     if (answer && answer.ok === false) return keep(env, word, { status: "refused", word, why: refusal(answer.why), ...(cost && { cost }) });
     const icon = check(answer);
     if (!icon) throw new Error("the drawing didn't pass the checks");
     if (cost) icon.cost = cost;
     // keep it under the singular the AI gives for the word (mice -> mouse), with the word itself pointing there
     const one = singularFrom(answer.singular, word);
-    if (one === word) return keep(env, word, { status: "ready", word, made: day, ...icon });
+    if (one === word) return keep(env, word, { status: "ready", word, ...stamp, ...icon });
     const had = await find(env, one);                       // an irregular plural of something already made
     if (had) return point(env, word, had);
-    await put(env, one, { status: "ready", word: one, made: day, ...icon });
-    return point(env, word, { status: "ready", word: one, made: day, ...icon });
+    await put(env, one, { status: "ready", word: one, ...stamp, ...icon });
+    return point(env, word, { status: "ready", word: one, ...stamp, ...icon });
   } catch (err) {
-    console.error("make " + word + ": " + (err && err.message));
-    return json({ status: "error", message: "The maker couldn't draw that one. Try again in a bit." }, 502);
+    console.error((remake ? "remake " : "make ") + key + ": " + (err && err.message));
+    return json({ status: "error", message: remake ? "Couldn't remake that one just now. The one from before is still there." : "The maker couldn't draw that one. Try again in a bit.", ...kept }, 502);
   } finally {
-    await env.MADE.delete("p:" + word);
+    await env.MADE.delete("p:" + key);
   }
 }
 
@@ -187,9 +206,9 @@ async function made(url, env) {
   const got = await Promise.all(slice.map((w) => env.MADE.get("w:" + w, "json")));
   const icons = [];
   got.forEach((v, i) => {
-    if (v && v.status === "ready") icons.push({ word: slice[i], name: v.name, move: v.move, faces: v.faces, color: v.color, accent: v.accent, shapes: v.shapes });
+    if (v && v.status === "ready") icons.push({ word: slice[i], made: v.made, at: v.at, name: v.name, move: v.move, faces: v.faces, color: v.color, accent: v.accent, shapes: v.shapes });
   });
-  return json({ status: "ok", total: words.length, from, next: from + PAGE < words.length ? from + PAGE : null, words: icons }, 200, { "cache-control": "public, max-age=30" });
+  return json({ status: "ok", total: words.length, from, next: from + PAGE < words.length ? from + PAGE : null, words: icons });     // never cached: a remake shows at once
 }
 const refusal = (why) => (["offensive", "brand", "person", "notword", "notnoun"].includes(why) ? why : "unclear");
 
