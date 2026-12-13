@@ -23,13 +23,15 @@
     .md-top .site-menu { margin-left: auto; }
     #status { margin: 0; padding: 0 18px 14px; color: var(--dim); min-height: 1.6em; }
     #status a { color: var(--accent); }
-    #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
+    /* a tile is never narrower than its "last made" line needs (158px), at any window width */
+    #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
+    @media (max-width: 400px) { #tiles { padding: 0 12px 28px; } .md-top { padding-left: 12px; padding-right: 12px; } #status { padding-left: 12px; padding-right: 12px; } }   /* two tiles across on a phone */
     .md-tile { display: grid; justify-items: center; gap: 6px; padding: 0 8px 10px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); overflow: hidden; }
     .md-tile:hover, .md-tile:focus-within { border-color: var(--tile, var(--accent)); background: color-mix(in srgb, var(--tile, var(--accent)) 8%, rgb(5 8 6 / .8)); }
     .md-link { display: grid; justify-items: center; gap: 10px; width: 100%; padding: 18px 0 4px; color: var(--text); text-decoration: none; }
     .md-link:focus-visible { outline: 1px dashed var(--tile, var(--accent)); outline-offset: -4px; }
     .md-tile:hover .md-word, .md-link:focus-visible .md-word { color: var(--hi); }
-    .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; }      /* (a longer date, in another language, wraps; it is never cut short) */
     .md-remake { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid rgb(57 255 122 / .25); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
     .md-remake:hover, .md-remake:focus-visible { color: var(--bg); background: var(--tile, var(--accent)); border-color: var(--tile, var(--accent)); outline: none; }
     .md-icon { display: block; width: 56px; height: 56px; }
