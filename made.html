@@ -23,15 +23,15 @@
     .md-top .site-menu { margin-left: auto; }
     #status { margin: 0; padding: 0 18px 14px; color: var(--dim); min-height: 1.6em; }
     #status a { color: var(--accent); }
-    /* a tile is never narrower than its "last made" line needs (158px), at any window width */
+    /* a tile is never narrower than its "last made N days ago" line needs, at any window width */
     #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
     @media (max-width: 400px) { #tiles { padding: 0 12px 28px; } .md-top { padding-left: 12px; padding-right: 12px; } #status { padding-left: 12px; padding-right: 12px; } }   /* two tiles across on a phone */
-    .md-tile { display: grid; justify-items: center; gap: 6px; padding: 0 8px 10px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); overflow: hidden; }
+    .md-tile { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 0 8px 10px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); overflow: hidden; }
     .md-tile:hover, .md-tile:focus-within { border-color: var(--tile, var(--accent)); background: color-mix(in srgb, var(--tile, var(--accent)) 8%, rgb(5 8 6 / .8)); }
     .md-link { display: grid; justify-items: center; gap: 10px; width: 100%; padding: 18px 0 4px; color: var(--text); text-decoration: none; }
     .md-link:focus-visible { outline: 1px dashed var(--tile, var(--accent)); outline-offset: -4px; }
     .md-tile:hover .md-word, .md-link:focus-visible .md-word { color: var(--hi); }
-    .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; }      /* (a longer date, in another language, wraps; it is never cut short) */
+    .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; }      /* (if it were ever too long it would wrap; it is never cut short) */
     .md-remake { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid rgb(57 255 122 / .25); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
     .md-remake:hover, .md-remake:focus-visible { color: var(--bg); background: var(--tile, var(--accent)); border-color: var(--tile, var(--accent)); outline: none; }
     .md-icon { display: block; width: 56px; height: 56px; }
@@ -88,10 +88,15 @@
       var tiles = document.getElementById("tiles"), status = document.getElementById("status"), more = document.getElementById("more");
       var icons = [], hot = null, total = 0, next = 0;
 
-      // "last made": the day in the visitor's own calendar when the time is known, else the day that was stored
-      function when(w) {
+      // "last made today / 1 day ago / N days ago": whole days on the visitor's own calendar since it was last made
+      // (from the time when that was stored, else from the day that was). made() is that day, for the tooltip.
+      function made(w) {
         var d = w.at ? new Date(w.at) : /^\d{4}-\d\d-\d\d$/.test(w.made || "") ? new Date(+w.made.slice(0, 4), +w.made.slice(5, 7) - 1, +w.made.slice(8, 10)) : null;
-        return d && !isNaN(d) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+        return d && !isNaN(d) ? d : null;
+      }
+      function ago(d) {
+        var now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+        return days <= 0 ? "today" : days === 1 ? "1 day ago" : days + " days ago";
       }
       function tile(w) {
         if (!/^[a-z]{2,24}$/.test(w.word)) return;
@@ -102,8 +107,12 @@
         word.className = "md-word"; word.textContent = w.word;
         box.style.setProperty("--tile", icon.color);
         a.appendChild(holder); a.appendChild(word); box.appendChild(a);
-        var day = when(w);
-        if (day) { var date = document.createElement("span"); date.className = "md-date"; date.textContent = "last made: " + day; box.appendChild(date); }
+        var day = made(w);
+        if (day) {
+          var date = document.createElement("span"); date.className = "md-date"; date.textContent = "last made " + ago(day);
+          date.title = day.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });      // the date itself, on hover
+          box.appendChild(date);
+        }
         var re = document.createElement("button"); re.type = "button"; re.className = "md-remake"; re.textContent = "remake";
         re.setAttribute("aria-label", "remake " + w.word); re.onclick = function () { ask(w.word, re); };
         box.appendChild(re); tiles.appendChild(box);
