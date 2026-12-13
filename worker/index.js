@@ -3,7 +3,9 @@
 //   /make/<word>        the résumé page, told to build itself with a swarm of <word>s (index.html does the rest)
 //   /api/make/<word>    GET: the stored icon for a word, or {status: "none"} if nobody has made it yet
 //                       POST: make it now (asks the AI once, checks what comes back, stores it for good)
-//                       POST ...?remake=1: draw a made word again from scratch and replace what's stored
+//                       POST ...?remake=1, with the owner's password in an x-remake-key header: draw a made word
+//                       again from scratch and replace what's stored. The password is the REMAKE_KEY secret, set
+//                       in the Cloudflare dashboard (never in this repository); without it nothing can be remade.
 //   /api/made           GET: the icons made so far, A to Z, a page at a time (for the "made already" page, /made)
 //
 // A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't
@@ -62,7 +64,8 @@ async function api(raw, req, env) {
   const word = raw.toLowerCase();
   if (!WORD.test(word)) return json({ status: "bad", message: "One word, 2 to 24 letters." }, 400);
   if (!env.MADE) return json({ status: "error", message: "The maker has no storage yet." }, 503);
-  // POST ...?remake=1 (the "remake" button on the made page): draw a word that's already made again, from scratch
+  // POST ...?remake=1 (the "remake" button on the made page): draw a word that's already made again, from scratch.
+  // Only for whoever knows the password; checked a few lines down, once it's known to be this site's own page asking.
   const again = req.method === "POST" && new URL(req.url).searchParams.get("remake") === "1";
 
   let stored = await find(env, word);
@@ -80,6 +83,7 @@ async function api(raw, req, env) {
   const site = req.headers.get("sec-fetch-site"), origin = req.headers.get("origin");
   if ((site && site !== "same-origin") || (origin && origin !== new URL(req.url).origin)) return json({ status: "bad" }, 403);
 
+  if (remake) { const no = await locked(req, env); if (no) return no; }
   const key = remake ? stored.word : word;                  // a remake goes to wherever the icon is kept (snake, for snakes)
   if (!remake) {
     if (blocked(word, env)) return keep(env, word, { status: "refused", word, why: "offensive" });
@@ -90,20 +94,23 @@ async function api(raw, req, env) {
   }
   if (await env.MADE.get("p:" + key)) return json({ status: "pending" }, 202);      // someone else is making it right now
 
-  // limits on words drawn (new ones and remakes alike): per visitor per hour, and per day for the whole site
+  // limits on new words: per visitor per hour, and per day for the whole site. (A remake needs the password
+  // instead, so it isn't counted: the limits are there to cap what strangers can spend.)
   const now = new Date(), day = now.toISOString().slice(0, 10), hour = now.toISOString().slice(0, 13);
-  const who = "v:" + hour + ":" + (await hash((req.headers.get("cf-connecting-ip") || "local") + "|" + day));
-  const [mine, today] = (await Promise.all([env.MADE.get(who), env.MADE.get("d:" + day)])).map((n) => +n || 0);
-  const perVisitor = +env.VISITOR_NEW_WORDS_PER_HOUR || 5, perDay = +env.DAILY_NEW_WORDS || 40;
   const kept = remake ? { kept: true } : {};                // tells the page the icon from before is still there
-  if (mine >= perVisitor) return json({ status: "limit", scope: "you", message: "That's enough words from you for now. Try again in an hour.", ...kept }, 429);
-  if (today >= perDay) return json({ status: "limit", scope: "site", message: "The maker has made its fill for today. Try again tomorrow.", ...kept }, 429);
-
-  await Promise.all([
-    env.MADE.put("p:" + key, "1", { expirationTtl: 60 }),
-    env.MADE.put(who, String(mine + 1), { expirationTtl: 3600 }),
-    env.MADE.put("d:" + day, String(today + 1), { expirationTtl: 172800 })
-  ]);
+  if (remake) await env.MADE.put("p:" + key, "1", { expirationTtl: 60 });
+  else {
+    const who = "v:" + hour + ":" + (await visitor(req, day));
+    const [mine, today] = (await Promise.all([env.MADE.get(who), env.MADE.get("d:" + day)])).map((n) => +n || 0);
+    const perVisitor = +env.VISITOR_NEW_WORDS_PER_HOUR || 5, perDay = +env.DAILY_NEW_WORDS || 40;
+    if (mine >= perVisitor) return json({ status: "limit", scope: "you", message: "That's enough new words from you for now. Try again in an hour." }, 429);
+    if (today >= perDay) return json({ status: "limit", scope: "site", message: "The maker has made its fill for today. Try again tomorrow." }, 429);
+    await Promise.all([
+      env.MADE.put("p:" + key, "1", { expirationTtl: 60 }),
+      env.MADE.put(who, String(mine + 1), { expirationTtl: 3600 }),
+      env.MADE.put("d:" + day, String(today + 1), { expirationTtl: 172800 })
+    ]);
+  }
   const stamp = { made: day, at: now.toISOString() };       // "last made", for the made page
   try {
     const { answer, cost } = await ask(key, env);
@@ -133,6 +140,27 @@ async function api(raw, req, env) {
     await env.MADE.delete("p:" + key);
   }
 }
+
+// The password for a remake: the x-remake-key header has to match the REMAKE_KEY secret. Returns nothing if it
+// does, or the answer to send back if it doesn't. Five wrong tries from one visitor shut them out for the hour, so
+// the password can't be guessed at speed. The password is never logged, stored or sent back.
+async function locked(req, env) {
+  if (!env.REMAKE_KEY) return json({ status: "off", message: "Remake is switched off." }, 403);
+  const now = new Date().toISOString(), tries = "k:" + now.slice(0, 13) + ":" + (await visitor(req, now.slice(0, 10)));
+  const wrong = +(await env.MADE.get(tries)) || 0;
+  if (wrong >= 5) return json({ status: "locked", message: "Too many wrong tries. Try again in an hour." }, 429);
+  if (await same(req.headers.get("x-remake-key") || "", String(env.REMAKE_KEY))) return null;
+  await env.MADE.put(tries, String(wrong + 1), { expirationTtl: 3600 });
+  return json({ status: "denied", message: "Wrong password." }, 403);
+}
+// compares two strings without the time taken giving away how much of one matches the other
+async function same(a, b) {
+  const enc = new TextEncoder(), [x, y] = (await Promise.all([a, b].map((v) => crypto.subtle.digest("SHA-256", enc.encode(v))))).map((d) => new Uint8Array(d));
+  let diff = 0; for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+// a visitor, as a hash of their address that changes daily (no addresses are stored)
+function visitor(req, day) { return hash((req.headers.get("cf-connecting-ip") || "local") + "|" + day); }
 
 // Every entry is written with a one-letter label (i: an icon, a: a pointer to one, r: a refused word), so the
 // "made already" list can tell them apart from the key list alone, without opening each one.

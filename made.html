@@ -14,9 +14,9 @@
   <link rel="stylesheet" href="assets/site.css">
   <style>
     /* Made already: every word that has been made into a swarm (the "make" option on the résumé), A to Z. Each tile
-       is the word and its icon, linking to that word's page, with the date it was last made and a "remake" button
-       (which asks first, then has the word drawn again from scratch). The icons come from /api/made and are drawn
-       by make.js. */
+       is the word and its icon, linking to that word's page, with the date it was last made and a "remake" button.
+       Remake is the site owner's: it asks for a password, and the Worker only redraws the word if that matches its
+       REMAKE_KEY secret. The icons come from /api/made and are drawn by make.js. */
     body.made-page { font-size: 13px; }
     .md-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 18px 6px; position: relative; z-index: 2; }
     .md-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
@@ -32,21 +32,20 @@
     .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .md-remake { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid rgb(57 255 122 / .25); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
     .md-remake:hover, .md-remake:focus-visible { color: var(--bg); background: var(--tile, var(--accent)); border-color: var(--tile, var(--accent)); outline: none; }
-    /* "remake WORD?": asked before anything is redrawn */
-    .md-ask { max-width: min(92vw, 440px); padding: 22px 24px 18px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+    /* "remake WORD?": a password box and one button */
+    .md-ask { position: fixed; width: min(92vw, 360px); padding: 22px 24px 18px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
     .md-ask::backdrop { background: rgb(5 8 6 / .8); }
-    .md-ask h2 { margin: 0 0 10px; font-size: 16px; color: var(--hi); }
-    .md-ask p { margin: 0 0 14px; color: var(--dim); line-height: 1.5; }
-    .md-ask-row { display: flex; gap: 10px; justify-content: flex-end; margin: 0; }
-    .md-ask button { font: inherit; padding: 7px 16px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
-    .md-ask button:hover, .md-ask button:focus-visible { background: var(--accent); color: var(--bg); outline: none; }
-    .md-ask #askNo { border-color: rgb(57 255 122 / .35); color: var(--dim); }
-    .md-icon { display: block; width: 56px; height: 56px; }
-    .md-icon .made { display: block; width: 56px; height: 56px; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
-    .md-word { max-width: 100%; color: var(--dim); overflow-wrap: anywhere; text-align: center; }
-    .md-more { margin: 0; padding: 0 18px 40px; }
-    .md-more button { font: inherit; color: var(--accent); background: none; border: 1px solid var(--accent); padding: 8px 18px; cursor: pointer; }
-    .md-more button:hover, .md-more button:focus-visible { background: var(--accent); color: var(--bg); }
+    .md-ask h2 { margin: 0 28px 14px 0; font-size: 16px; color: var(--hi); overflow-wrap: anywhere; }
+    .md-ask form { display: grid; gap: 12px; margin: 0; }
+    .md-ask input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid rgb(57 255 122 / .45); border-radius: 0; background: none; color: var(--accent); font: inherit; }
+    .md-ask input:focus { outline: none; border-color: var(--accent); }
+    .md-ask button[type="submit"] { font: inherit; padding: 8px 16px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
+    .md-ask button[type="submit"]:hover, .md-ask button[type="submit"]:focus-visible { background: var(--accent); color: var(--bg); outline: none; }
+    .md-ask button[disabled] { opacity: .6; cursor: default; }
+    #askMsg { margin: 0; min-height: 1.5em; color: var(--dim); }
+    #askMsg.is-no { color: #FF5C70; }
+    #askClose { position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 20px; cursor: pointer; }
+    #askClose:hover, #askClose:focus-visible { color: var(--accent); outline: none; }
   </style>
 </head>
 <body class="made-page">
@@ -59,9 +58,13 @@
   <main id="tiles"></main>
   <p class="md-more"><button type="button" id="more" hidden>show more</button></p>
   <dialog id="ask" class="md-ask" aria-labelledby="askTitle">
+    <button type="button" id="askClose" aria-label="Close">×</button>
     <h2 id="askTitle">remake <span id="askWord"></span>?</h2>
-    <p>its icon and the way it behaves will be drawn again from scratch, and what's there now is replaced for everyone. this may take a couple seconds while we let an API cook...</p>
-    <p class="md-ask-row"><button type="button" id="askNo">cancel</button> <button type="button" id="askYes">remake it</button></p>
+    <form id="askForm" novalidate>
+      <input id="askKey" type="password" autocomplete="current-password" placeholder="password" aria-label="Password">
+      <button type="submit" id="askYes">remake it</button>
+      <p id="askMsg" role="status"></p>
+    </form>
   </dialog>
 
   <script>window.MODE = "normal"; /* motion: the visitor's choice from the résumé page ("play it anyway" / "without animation") wins over the device setting */ window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })();</script>
@@ -102,25 +105,37 @@
         box.addEventListener("pointerenter", on); box.addEventListener("pointerleave", off);
         a.addEventListener("focus", on); a.addEventListener("blur", off);
       }
-      // "remake": asks first. Then the word's own page is opened with a note (kept for this tab only) to draw it
-      // again, so the remake is watched there, behind the usual loader. The note isn't part of the link.
-      var dlg = document.getElementById("ask"), asking = null, from = null;
+      // "remake": the owner's password, then the word is drawn again from scratch. The password goes to the Worker
+      // with the request and nowhere else; only the Worker knows whether it's right. When the new drawing is in, the
+      // word's page is opened to show it.
+      var dlg = document.getElementById("ask"), form = document.getElementById("askForm"), keyBox = document.getElementById("askKey"),
+        yes = document.getElementById("askYes"), msg = document.getElementById("askMsg"), asking = null, from = null, busy = false;
+      function tell(text, no) { msg.textContent = text; msg.classList.toggle("is-no", !!no); }
       function ask(word, button) {
         asking = word; from = button; document.getElementById("askWord").textContent = word;
+        keyBox.value = ""; tell(""); yes.disabled = false;
         if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-        document.getElementById("askNo").focus();
+        keyBox.focus();
       }
-      function shut() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (from) from.focus(); asking = null; }
-      document.getElementById("askNo").onclick = shut;
+      function shut() { if (busy) return; if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); keyBox.value = ""; if (from) from.focus(); asking = null; }
+      document.getElementById("askClose").onclick = shut;
       dlg.addEventListener("click", function (e) { if (e.target === dlg) shut(); });       // a click outside the box
-      document.getElementById("askYes").onclick = function () {
-        var word = asking, go = function () { location.href = pageFor(word); };
-        if (!word) return;
-        if (preview || makeRemake(word)) return go();
-        // no storage in this browser for the note: ask for the remake from here, then go and see it
-        var yes = document.getElementById("askYes"); yes.disabled = true; yes.textContent = "remaking…";
-        fetch("/api/make/" + word + "?remake=1", { method: "POST" }).then(go, go);
-      };
+      dlg.addEventListener("cancel", function (e) { if (busy) e.preventDefault(); else keyBox.value = ""; });   // Esc
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var word = asking, key = keyBox.value; if (!word || busy) return;
+        if (!key) { tell("type the password.", true); keyBox.focus(); return; }
+        busy = true; yes.disabled = true; tell("cooking up a new " + word + "...");
+        var sent = preview ? Promise.resolve(window.REMAKE_MOCK ? window.REMAKE_MOCK(word, key) : { status: "off" })
+          : fetch("/api/make/" + word + "?remake=1", { method: "POST", headers: { "x-remake-key": key } }).then(function (r) { return r.json(); });
+        sent.then(function (d) {
+          busy = false;
+          if (d && d.status === "ready") { keyBox.value = ""; location.href = pageFor(word); return; }
+          yes.disabled = false;
+          if (d && d.status === "denied") { keyBox.value = ""; keyBox.focus(); }
+          tell(d && d.status === "pending" ? "it's being made right now. try again in a moment." : String((d && d.message) || "couldn't remake that one just now.").toLowerCase(), true);
+        }).catch(function () { busy = false; yes.disabled = false; tell("couldn't reach the maker. try again.", true); });
+      });
       function say() {
         status.textContent = "";
         status.appendChild(document.createTextNode(total ? total + (total === 1 ? " word" : " words") + " so far, A to Z · " : "nothing made yet · "));
