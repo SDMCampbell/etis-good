@@ -32,6 +32,12 @@
     .md-date { max-width: 100%; color: var(--dim); font-size: 10px; opacity: .85; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .md-remake { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid rgb(57 255 122 / .25); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
     .md-remake:hover, .md-remake:focus-visible { color: var(--bg); background: var(--tile, var(--accent)); border-color: var(--tile, var(--accent)); outline: none; }
+    .md-icon { display: block; width: 56px; height: 56px; }
+    .md-icon .made { display: block; width: 56px; height: 56px; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+    .md-word { max-width: 100%; color: var(--dim); overflow-wrap: anywhere; text-align: center; }
+    .md-more { margin: 0; padding: 0 18px 40px; }
+    .md-more button { font: inherit; color: var(--accent); background: none; border: 1px solid var(--accent); padding: 8px 18px; cursor: pointer; }
+    .md-more button:hover, .md-more button:focus-visible { background: var(--accent); color: var(--bg); }
     /* "remake WORD?": a password box and one button */
     .md-ask { position: fixed; width: min(92vw, 360px); padding: 22px 24px 18px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
     .md-ask::backdrop { background: rgb(5 8 6 / .8); }
