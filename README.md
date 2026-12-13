@@ -21,6 +21,8 @@ worker/index.js          the Worker: /make/WORD and /api/make/WORD (everything e
 worker/maker.js          asks the AI for a word's icon (or answers from samples, with MAKER = "mock")
 worker/check.js          rebuilds the AI's answer from allowed shapes, numbers and colours before it's kept
 worker/plural.js         pairs a word with its plural, so the two share one icon
+worker/kit.js            the behaviour kit as the AI sees it: every attack, idle and particle, with a line on each
+assets/make-kit.js       the behaviour kit itself: plays those attacks, idles and particles (made pages only)
 made.html                "made already": every word made so far, as tiles (the word and its icon)
 worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
 wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
@@ -40,6 +42,13 @@ How it works:
 **Each thing is drawn once.** Made icons are kept for good, so `/make/snakes` never asks the AI again. A word and its plural share one icon: it is kept under the singular (`snake`), and the other form is kept as a pointer to it, so whichever is asked for second costs nothing. `worker/plural.js` guesses the other form by rule (snakes, foxes, ponies, wolves, mice) to look it up before asking the AI, and the AI also returns the word's singular, which catches the plurals no rule covers. To have a word drawn again, delete its `w:WORD` entry from the `MADE` store in the Cloudflare dashboard.
 
 **Made already** (`/made`, linked from the make box) shows every icon made so far, A to Z, each tile linking to its page. It reads `/api/made`, which lists 36 at a time. Plurals and refused words aren't listed. The icons idle on the spot, and the one under the pointer sets off the way it moves.
+
+**Behaviour comes from a kit.** In the same call that draws the icon, the AI picks how the thing behaves: its **attack** (how it builds each piece of the page: a dragon breathes, a knight slashes, a frog stomps), its **idle** (sleep, perch, guard, circle the pointer...), the **particle** the attack is made of and its colour, an **emote** it gives off now and then, and the point on its drawing the attack comes from. The kit has 18 attacks, 19 idles and 25 particles (8,550 combinations before colour and emote). `worker/kit.js` describes them to the AI; `assets/make-kit.js` plays them on one canvas, and is fetched only by a made page, alongside its icon, so no other page loads it. Picking costs a few dozen tokens; describing the kit adds about a thousand tokens to each new word's prompt.
+
+- An icon drawn before the kit existed gets its behaviour chosen the first time it is next visited, by a small cheap model (`TRAIT_MODEL`) that is shown the drawing; that is stored too.
+- To try other choices on any made word, end its link with `#kit=ATTACK,IDLE,PARTICLE,EMOTE` (leave any of them empty to keep the word's own): `/make/dragon#kit=zap,dance,star`. Nothing is stored.
+- Adding to the kit: write the attack, idle or particle in `assets/make-kit.js`, add its name and one-line description to `worker/kit.js`, and the AI can choose it for the next new word.
+- Each stored word also carries what its call took (`cost`: model, tokens in and out, milliseconds), visible at `/api/make/WORD`.
 
 Guard rails:
 

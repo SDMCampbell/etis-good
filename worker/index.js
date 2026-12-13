@@ -13,10 +13,15 @@
 // One icon per thing: a word and its plural share a drawing. The icon is kept under the singular ("w:snake"),
 // and the other form ("w:snakes") is kept as a pointer to it, so whichever is asked for second costs nothing.
 //
+// Along with the drawing the AI chooses the thing's behaviour from a kit (worker/kit.js; played by
+// assets/make-kit.js): how it attacks, what it does when idle, and so on. An icon drawn before the kit existed gets
+// its behaviour chosen the first time it is next asked for, by a small cheap model, and that is kept too. What each
+// call took (tokens and milliseconds) is kept with the word as "cost".
+//
 // Nothing the AI returns is trusted: check() below rebuilds the icon from a short list of allowed shapes,
 // numbers and colours, and the page draws it with setAttribute (never as HTML).
-import { ask } from "./maker.js";
-import { check } from "./check.js";
+import { ask, choose } from "./maker.js";
+import { check, traits } from "./check.js";
 import { singulars, plurals, singularFrom } from "./plural.js";
 
 const WORD = /^[a-z]{2,24}$/;
@@ -57,7 +62,8 @@ async function api(raw, req, env) {
   if (!WORD.test(word)) return json({ status: "bad", message: "One word, 2 to 24 letters." }, 400);
   if (!env.MADE) return json({ status: "error", message: "The maker has no storage yet." }, 503);
 
-  const stored = await find(env, word);
+  let stored = await find(env, word);
+  if (stored && stored.status === "ready" && !stored.attack) stored = await behave(env, stored);
   if (stored) return json(stored, 200, stored.status === "ready" ? { "cache-control": "public, max-age=300" } : {});
   if (req.method === "GET" || req.method === "HEAD") {
     return (await env.MADE.get("p:" + word)) ? json({ status: "pending" }, 202) : json({ status: "none" });
@@ -72,7 +78,7 @@ async function api(raw, req, env) {
   if (gibberish(word)) return keep(env, word, { status: "refused", word, why: "notword" });
   // already made in its other number (snake for snakes, or snakes for snake)? Then it's the same icon, at no cost.
   const kin = await related(env, word);
-  if (kin) return point(env, word, kin);
+  if (kin) return point(env, word, kin.status === "ready" && !kin.attack ? await behave(env, kin) : kin);
   if (await env.MADE.get("p:" + word)) return json({ status: "pending" }, 202);     // someone else is making it right now
 
   // limits on new words: per visitor per hour, and per day for the whole site
@@ -89,10 +95,11 @@ async function api(raw, req, env) {
     env.MADE.put("d:" + day, String(today + 1), { expirationTtl: 172800 })
   ]);
   try {
-    const answer = await ask(word, env);
-    if (answer && answer.ok === false) return keep(env, word, { status: "refused", word, why: refusal(answer.why) });
+    const { answer, cost } = await ask(word, env);
+    if (answer && answer.ok === false) return keep(env, word, { status: "refused", word, why: refusal(answer.why), ...(cost && { cost }) });
     const icon = check(answer);
     if (!icon) throw new Error("the drawing didn't pass the checks");
+    if (cost) icon.cost = cost;
     // keep it under the singular the AI gives for the word (mice -> mouse), with the word itself pointing there
     const one = singularFrom(answer.singular, word);
     if (one === word) return keep(env, word, { status: "ready", word, made: day, ...icon });
@@ -113,6 +120,24 @@ async function api(raw, req, env) {
 const KIND = { ready: "i", alias: "a", refused: "r" };
 function put(env, word, value) { return env.MADE.put("w:" + word, JSON.stringify(value), { metadata: { k: KIND[value.status] || "r" } }); }
 async function keep(env, word, value) { await put(env, word, value); return json(value); }
+
+// An icon drawn before the behaviour kit existed: have the small model choose its attack, idle and the rest, once,
+// and keep them with it. If that can't be done just now, the icon goes out with plain defaults and is asked about
+// again later (at most once every ten minutes).
+async function behave(env, entry) {
+  const plain = () => ({ ...entry, ...traits(null, entry) });
+  if (await env.MADE.get("t:" + entry.word)) return plain();
+  await env.MADE.put("t:" + entry.word, "1", { expirationTtl: 600 });
+  try {
+    const { answer, cost } = await choose(entry.word, entry, env);
+    const full = { ...entry, ...traits(answer, entry), ...(cost && { chose: cost }) };
+    await put(env, entry.word, full);
+    return full;
+  } catch (err) {
+    console.error("behaviour for " + entry.word + ": " + (err && err.message));
+    return plain();
+  }
+}
 
 // What is stored for a word, following a pointer to its other number. Null if nothing is.
 async function find(env, word) {

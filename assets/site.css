@@ -230,6 +230,8 @@ html.make .swarm-intro-box { border-radius: 6px; background: color-mix(in srgb, 
 html.make .swarm-intro-badge { display: none; }
 html.make:not(.type-all) .swarm-intro-rest { color: inherit !important; }
 html.make:not(.type-all) .swarm-intro-caret { visibility: hidden; }
+/* the behaviour kit's particles (make-kit.js): one canvas over the page, under the figures */
+.make-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2147482990; }
 /* until the icon arrives the page is held back, and the loader stands in for it */
 html.making #content { opacity: 0; }
 .make-loader { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; color: var(--dim); font-size: 14px; transition: opacity .35s; }

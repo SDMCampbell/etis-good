@@ -16,6 +16,8 @@
     // "mock" answers from worker/samples.js with no AI and no cost.
     "MAKER": "claude",
     "MAKE_MODEL": "claude-sonnet-5-5",
+    // the small model that only chooses behaviour (attack, idle...) for icons drawn before the behaviour kit existed
+    "TRAIT_MODEL": "claude-haiku-5-5",
     // limits on brand-new words (a word already made costs nothing to show again)
     "VISITOR_NEW_WORDS_PER_HOUR": "5",
     "DAILY_NEW_WORDS": "40"

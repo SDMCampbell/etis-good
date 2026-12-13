@@ -90,7 +90,7 @@
       if (MODE === "ninja") ninjaMode();
       // Swarm size: swarm-intro takes its cursor count at start-up and can't add cursors to a running build,
       // so changing the number tears the current swarm down and rebuilds the page with the new count.
-      var narrow = innerWidth < 768, size = narrow ? 8 : 14, intro = null, made = null;
+      var narrow = innerWidth < 768, size = narrow ? 8 : 14, intro = null, made = null, kit = null;
 
       // What a cursor does when it has nothing to build (the swarm now stays on screen after the page is built).
       // Each returns where to go next ({x, y} in page coordinates, ms to get there, wait before asking again),
@@ -181,9 +181,10 @@
         intro = swarmIntro({ root: "#content", logo: first ? RESUME.handle : false, respectReducedMotion: false,
           color: made ? made.color : undefined,          // a made swarm's boxes and sparks take its icon's colour
           cursors: size, maxCursors: Math.min(30, Math.max(size, narrow ? 14 : 24)),
-          persist: true, idle: IDLE[MODE], type: typeAll ? "all" : MODE === "normal", fight: fightOn,
-          // samurai build with an iaijutsu strike: crouch at the corner first, and sheathe before the element appears
-          buildPause: MODE === "samurai" ? 330 : 0, revealPause: MODE === "samurai" ? 580 : 0 });   // the figure modes show text whole unless "type" is on
+          persist: true, idle: kit ? kit.idle : IDLE[MODE], type: typeAll ? "all" : MODE === "normal", fight: fightOn,
+          // samurai build with an iaijutsu strike: crouch at the corner first, and sheathe before the element appears.
+          // A made swarm pauses the same way for its own attack (breathing fire, stomping...), as its kit says.
+          buildPause: kit ? kit.aim : MODE === "samurai" ? 330 : 0, revealPause: kit ? kit.finish : MODE === "samurai" ? 580 : 0 });   // the figure modes show text whole unless "type" is on
         document.documentElement.classList.toggle("type-all", typeAll);
         document.documentElement.classList.add("swarm-live");
         var mine = intro; intro.done.then(function () { if (intro === mine) document.documentElement.classList.remove("swarm-live"); });
@@ -238,12 +239,15 @@
       };
       sizeBox.onfocus = function () { sizeBox.select(); };
       // A made page waits for its word's icon first (a small loader meanwhile), then builds as usual with the swarm
-      // drawn as that icon. If the word can't be made, the loader says why and offers another go.
+      // drawn as that icon. If the word can't be made, the loader says why and offers another go. The behaviour kit
+      // (how this thing attacks and idles) is fetched alongside the icon, here only: no other page loads it.
       if (window.MAKE) {
         var loader = makeLoader(window.MAKE);
-        makeFetch(window.MAKE).then(function (d) {
+        Promise.all([makeFetch(window.MAKE), makeKitLoad()]).then(function (got) {
+          var d = got[0];
           if (d.status !== "ready") { loader.fail(d); return; }
-          made = d; makeMode(d); launch(true);
+          made = makeTry(d); kit = window.makeKit ? makeKit(made) : null; makeMode(made, kit); launch(true);
+          window.__make = { icon: made, kit: kit };            // test hook
           document.documentElement.classList.remove("making"); loader.done();
         });
       } else launch(true);

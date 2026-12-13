@@ -1,10 +1,12 @@
 // Who draws the icon for a new word. Set by the MAKER variable in wrangler.jsonc:
 //   "claude"  asks Claude through the Anthropic API. Needs the ANTHROPIC_API_KEY secret (set it in the
-//             Cloudflare dashboard, never in this repository). MAKE_MODEL picks the model.
+//             Cloudflare dashboard, never in this repository). MAKE_MODEL picks the model that draws;
+//             TRAIT_MODEL the small one that only chooses behaviour for icons drawn before the kit existed.
 //   "mock"    no AI and no cost: answers from worker/samples.js. For local testing.
 // Either way the answer is only a suggestion: worker/check.js decides what is kept.
 import { SAMPLES, mock } from "./samples.js";
 import { MOVES } from "./check.js";
+import { ATTACKS, IDLES, PARTICLES, KIT_PROMPT } from "./kit.js";
 
 const PROMPT = `You draw tiny icons for a personal website. A visitor types one word, and the page then builds itself with a swarm of little animated figures of that word: about 36 pixels tall, on a near-black background. You draw the figure once, as a short list of shapes, and a script animates it.
 
@@ -25,6 +27,9 @@ Each shape is one of:
 
 "faces" is the way your drawing faces: right, left, or none for something with no front.
 "name" is what you drew, in one or two lowercase words.
+
+${KIT_PROMPT}
+
 "singular" is the visitor's word in its singular dictionary form, as one lowercase word: "snakes" gives "snake", "mice" gives "mouse". A word that is already singular, or that has no singular (glass, news, pants), is given back unchanged. The word and its plural share this one drawing.
 
 Decline instead of drawing, by setting "ok" to false, "shapes" to [] and "why" to the reason, when the word is:
@@ -42,10 +47,19 @@ ${JSON.stringify(SAMPLES.snake)}
 
 Reply with the JSON object only.`;
 
+// the kit choices (worker/kit.js), as they appear in both answers
+const TRAITS = {
+  attack: { type: "string", enum: Object.keys(ATTACKS) },
+  idle: { type: "string", enum: Object.keys(IDLES) },
+  particle: { type: "string", enum: PARTICLES },
+  glow: { type: "string" },
+  emote: { type: "string", enum: ["none", ...PARTICLES] },
+  from: { type: "array", items: { type: "number" } }
+};
 const PAINT = { type: "string", enum: ["main", "accent", "light", "dark", "none"] };
 const SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["ok", "why", "name", "singular", "faces", "move", "color", "accent", "shapes"],
+  required: ["ok", "why", "name", "singular", "faces", "move", "color", "accent", "attack", "idle", "particle", "glow", "emote", "from", "shapes"],
   properties: {
     ok: { type: "boolean" },
     why: { type: "string", enum: ["", "offensive", "brand", "person", "notword", "notnoun"] },
@@ -55,6 +69,7 @@ const SCHEMA = {
     move: { type: "string", enum: MOVES },
     color: { type: "string" },
     accent: { type: "string" },
+    ...TRAITS,
     shapes: { type: "array", items: {
       type: "object", additionalProperties: false, required: ["t", "d", "n", "fill", "stroke", "w"],
       properties: { t: { type: "string", enum: ["path", "circle", "ellipse", "rect", "line"] }, d: { type: "string" }, n: { type: "array", items: { type: "number" } }, fill: PAINT, stroke: PAINT, w: { type: "number" } }
@@ -62,26 +77,44 @@ const SCHEMA = {
   }
 };
 
+// For an icon drawn before the kit existed: the same choices, made by a small, cheap model from the word and its
+// drawing. (New words get theirs in the one call that draws them.)
+const CHOOSE = `A website builds itself with a swarm of little animated figures of a word a visitor typed. The figure for this word has already been drawn. You choose how it behaves.
+
+${KIT_PROMPT}
+
+You are given the word and the drawing: a list of shapes on a 32 by 32 canvas (x to the right, y downward), with "faces" saying which way it faces. Use the drawing to find the point for "from".
+
+Reply with one JSON object only, with exactly these keys: attack, idle, particle, glow, emote, from.`;
+const CHOOSE_SCHEMA = { type: "object", additionalProperties: false, required: Object.keys(TRAITS), properties: TRAITS };
+
+// Both return { answer, cost }: the AI's answer as parsed JSON (unchecked: check.js does that), and what it took
+// ({ model, in, out, ms }: tokens in and out, and milliseconds), kept with the word so costs can be looked at later.
 export async function ask(word, env) {
-  if (env.MAKER === "mock") { await new Promise((r) => setTimeout(r, +env.MOCK_DELAY_MS || 0)); return mock(word); }
+  if (env.MAKER === "mock") { await new Promise((r) => setTimeout(r, +env.MOCK_DELAY_MS || 0)); return { answer: mock(word), cost: null }; }
+  return request(env, env.MAKE_MODEL || "claude-sonnet-5-5", 6000, PROMPT, "The word: " + word, SCHEMA);
+}
+export async function choose(word, icon, env) {
+  if (env.MAKER === "mock") return { answer: mock(icon.word || word), cost: null };
+  const drawing = JSON.stringify({ name: icon.name, faces: icon.faces, move: icon.move, shapes: icon.shapes });
+  return request(env, env.TRAIT_MODEL || "claude-haiku-5-5", 1500, CHOOSE, "The word: " + word + "\nThe drawing: " + drawing, CHOOSE_SCHEMA);
+}
+
+async function request(env, model, max_tokens, system, content, schema) {
   if (!env.ANTHROPIC_API_KEY) throw new Error("the ANTHROPIC_API_KEY secret isn't set");
-  const body = {
-    model: env.MAKE_MODEL || "claude-sonnet-5-5",
-    max_tokens: 6000,
-    system: PROMPT,
-    messages: [{ role: "user", content: "The word: " + word }]
-  };
+  const body = { model, max_tokens, system, messages: [{ role: "user", content }] }, began = Date.now();
   // First ask for an answer held to the schema. If the API turns that request down (a parameter this model or
   // API version doesn't take), ask again plainly: the prompt already describes the format, and check.js checks it.
-  let res = await call(env, { ...body, output_config: { format: { type: "json_schema", schema: SCHEMA } } });
+  let res = await call(env, { ...body, output_config: { format: { type: "json_schema", schema } } });
   if (res.status === 400) res = await call(env, body);
   if (!res.ok) throw new Error("the AI answered " + res.status + ": " + (await res.text()).slice(0, 300));
-  const data = await res.json();
-  if (data.stop_reason === "refusal") return { ok: false, why: "offensive" };
+  const data = await res.json(), usage = data.usage || {};
+  const cost = { model, in: +usage.input_tokens || 0, out: +usage.output_tokens || 0, ms: Date.now() - began };
+  if (data.stop_reason === "refusal") return { answer: { ok: false, why: "offensive" }, cost };
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const from = text.indexOf("{"), to = text.lastIndexOf("}");
   if (from < 0 || to <= from) throw new Error("the AI's answer had no JSON in it");
-  return JSON.parse(text.slice(from, to + 1));
+  return { answer: JSON.parse(text.slice(from, to + 1)), cost };
 }
 
 function call(env, body) {

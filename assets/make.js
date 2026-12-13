@@ -8,6 +8,8 @@
 //   makeMode(icon)   swarm-intro still moves the cursors and builds the page; this turns each cursor into the icon
 //                    and moves it the way the icon says it gets around: walk, hop, slither, float, fly, swim,
 //                    roll, bounce, scuttle or drift.
+//   makeKitLoad()    fetches the behaviour kit (assets/make-kit.js: attacks, idles, particles) the first time a made
+//                    page needs it; no other page loads it. makeTry(icon) lets a link try other kit choices.
 //   makeIcon(icon)   one icon on its own, for the "made already" page (made.html): its drawing, and a way to set it
 //                    moving on the spot.
 //
@@ -89,29 +91,50 @@
     drift: function (s, now) { return { x: Math.sin(now / 1100 + s.seed) * 3, y: Math.sin(now / 700 + s.seed) * 3 - 2, rot: Math.sin(now / 900 + s.seed) * 14 }; }
   };
 
-  // Put a figure in its pose for this frame. s holds its motion (vx, vy, face, dist, turn, seed, work).
-  function pose(icon, svg, s, now, moving, busy) {
+  // Put a figure in its pose for this frame. s holds its motion (vx, vy, face, dist, turn, seed, work). `extra` is
+  // what the behaviour kit adds for an attack or an idle ({x, y, rot, sx, sy}); with extra.hold it stands in for
+  // the figure's own movement, and with a kit there is no plain shake of effort.
+  function pose(icon, svg, s, now, moving, busy, extra, kit) {
     var move = MOVES[icon.move] || MOVES.walk;
-    s.work += ((busy ? 1 : 0) - s.work) * .25;                                    // at work: swells and shakes with effort
-    var m = move(s, now, moving && !busy);
+    s.work += ((busy && !kit ? 1 : 0) - s.work) * .25;                            // at work, with no kit: swells and shakes with effort
+    var m = extra && extra.hold ? {} : move(s, now, moving && !busy);
     var flip = icon.faces === "right" ? s.face : icon.faces === "left" ? -s.face : 1;
-    if (icon.move === "roll") flip = 1;
-    var k = 1 + s.work * .14, rot = (m.rot || 0) + s.work * Math.sin(now / 38 + s.seed) * 7;
-    svg.style.transformOrigin = m.mid ? "50% 56%" : "50% 94%";
-    svg.style.transform = "translate(" + (m.x || 0).toFixed(2) + "px," + (m.y || 0).toFixed(2) + "px) rotate(" + rot.toFixed(2) + "deg) skewX(" + (m.skew || 0).toFixed(2) +
-      "deg) scale(" + ((m.sx || 1) * k * flip).toFixed(3) + "," + ((m.sy || 1) * k).toFixed(3) + ")";
+    if (icon.move === "roll" && !(extra && extra.hold)) flip = 1;
+    var e = extra || {}, k = 1 + s.work * .14, rot = (m.rot || 0) + (e.rot || 0) + s.work * Math.sin(now / 38 + s.seed) * 7;
+    svg.style.transformOrigin = m.mid || e.mid ? "50% 56%" : "50% 94%";
+    svg.style.transform = "translate(" + ((m.x || 0) + (e.x || 0)).toFixed(2) + "px," + ((m.y || 0) + (e.y || 0)).toFixed(2) + "px) rotate(" + rot.toFixed(2) + "deg) skewX(" + (m.skew || 0).toFixed(2) +
+      "deg) scale(" + ((m.sx || 1) * (e.sx || 1) * k * flip).toFixed(3) + "," + ((m.sy || 1) * (e.sy || 1) * k).toFixed(3) + ")";
   }
+
+  // The behaviour kit is a second file, fetched only when a made page asks for it. Resolves true once it's there
+  // (false if it couldn't be had: the swarm then builds without attacks or idles of its own).
+  window.makeKitLoad = function () {
+    return new Promise(function (done) {
+      if (window.makeKit) return done(true);
+      var s = document.createElement("script"); s.src = "assets/make-kit.js";
+      s.onload = function () { done(!!window.makeKit); }; s.onerror = function () { done(false); };
+      document.head.appendChild(s);
+    });
+  };
+  // Trying the kit out: a link ending in #kit=ATTACK,IDLE,PARTICLE,EMOTE (any of them left empty keeps the word's
+  // own) shows the swarm with those instead, for that visit only. /make/dragon#kit=zap,dance,star
+  window.makeTry = function (icon) {
+    var m = /[#&]kit=([a-z,]*)/.exec(location.hash); if (!m) return icon;
+    var v = m[1].split(","), out = {}; for (var key in icon) out[key] = icon[key];
+    if (v[0]) out.attack = v[0]; if (v[1]) out.idle = v[1]; if (v[2]) out.particle = v[2]; if (v[3]) out.emote = v[3];
+    return out;
+  };
 
   // One icon by itself: el is its drawing; go(now, px) moves it on the spot as if it had just travelled px pixels
   // to the right; still() puts it back at rest.
   window.makeIcon = function (raw) {
     var icon = clean(raw), svg = drawIcon(icon), s = { vx: 0, vy: 0, face: 1, dist: 0, turn: 0, seed: Math.random() * 6.28, work: 0 };
     return { el: svg, color: icon.color,
-      go: function (now, px) { s.dist += px; s.turn += px * 4; s.vx = px > 0 ? .15 : 0; pose(icon, svg, s, now, px > 0, false); },
+      go: function (now, px) { s.dist += px; s.turn += px * 4; s.vx = px > 0 ? .15 : 0; pose(icon, svg, s, now, px > 0, false, null, null); },
       still: function () { s.vx = 0; svg.style.transform = ""; } };
   };
 
-  window.makeMode = function (raw) {
+  window.makeMode = function (raw, kit) {
     var icon = clean(raw);
     var root = document.documentElement; root.classList.add("make"); root.style.setProperty("--made", icon.color);
     var template = drawIcon(icon), sprites = new Map(), raf = 0, last = performance.now();
@@ -135,9 +158,10 @@
         var moving = Math.hypot(s.vx, s.vy) > .04;
         if (Math.abs(s.vx) > .03) s.face = s.vx > 0 ? 1 : -1;
         var st = c.dataset.state, busy = st === "building" || st === "unbuilding" || st === "attacking" || st === "defending";
-        pose(icon, s.svg, s, now, moving, busy);
+        pose(icon, s.svg, s, now, moving, busy, kit ? kit.sprite(c, s, now, dt) : null, kit);
       });
       sprites.forEach(function (s, c) { if (!c.isConnected) sprites.delete(c); });
+      if (kit) kit.frame(now, dt);                                               // the kit's particles, after every figure has had its say
       if (document.querySelector(".swarm-intro-cursor")) raf = requestAnimationFrame(tick);
     }
     function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }

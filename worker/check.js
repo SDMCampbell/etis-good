@@ -9,6 +9,11 @@
 //   { t: "rect",    n: [x, y, width, height, cornerRadius] }
 //   { t: "line",    n: [x1, y1, x2, y2] }
 // each with fill and stroke (one of main | accent | light | dark | none) and w, the stroke width.
+//
+// traits() checks the behaviour the AI chose from the kit (worker/kit.js) the same way: a name that isn't in the
+// kit is replaced by a plain default, never passed through.
+import { ATTACKS, IDLES, PARTICLES } from "./kit.js";
+
 export const MOVES = ["walk", "hop", "slither", "float", "fly", "swim", "roll", "bounce", "scuttle", "drift"];
 const PAINTS = ["main", "accent", "light", "dark", "none"];
 const COUNT = { circle: 3, ellipse: 4, rect: 5, line: 4 };
@@ -50,12 +55,27 @@ function shape(s) {
   return out;
 }
 
+// The kit choices: attack, idle, particle, glow (its colour), emote (a particle or "none") and from (the point on
+// the drawing the attack leaves from). `icon` supplies the fallbacks for the colour and the point.
+export function traits(answer, icon) {
+  const a = answer && typeof answer === "object" ? answer : {};
+  const from = Array.isArray(a.from) ? [num(a.from[0], 0, 32), num(a.from[1], 0, 32)] : [null, null];
+  return {
+    attack: pick(a.attack, Object.keys(ATTACKS), "pulse"),
+    idle: pick(a.idle, Object.keys(IDLES), "wander"),
+    particle: pick(a.particle, PARTICLES, "spark"),
+    glow: colour(a.glow, (icon && icon.accent) || "#eaffe7"),
+    emote: pick(a.emote, PARTICLES, "none"),
+    from: from[0] === null || from[1] === null ? [icon && icon.faces !== "none" ? 27 : 16, 13] : from
+  };
+}
+
 export function check(answer) {
   if (!answer || typeof answer !== "object" || !Array.isArray(answer.shapes)) return null;
   const shapes = answer.shapes.slice(0, 24).map(shape).filter(Boolean);
   if (!shapes.length) return null;
   const name = String(answer.name || "").toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
-  return {
+  const icon = {
     name,
     faces: pick(answer.faces, ["right", "left", "none"], "none"),
     move: pick(answer.move, MOVES, "walk"),
@@ -63,4 +83,5 @@ export function check(answer) {
     accent: colour(answer.accent, "#eaffe7"),
     shapes
   };
+  return { ...icon, ...traits(answer, icon) };
 }
