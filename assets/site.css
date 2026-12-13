@@ -234,7 +234,8 @@ html.make:not(.type-all) .swarm-intro-caret { visibility: hidden; }
 html.making #content { opacity: 0; }
 .make-loader { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; color: var(--dim); font-size: 14px; transition: opacity .35s; }
 .make-loader.is-done { opacity: 0; pointer-events: none; }
-.make-loader p { margin: 0; max-width: 46ch; }
+.make-loader p { margin: 0; max-width: 46ch; overflow-wrap: anywhere; }
+.make-loader p a { color: var(--accent); }
 .make-loader.is-stuck p:first-of-type { color: var(--text); font-size: 16px; }
 .make-loader button { background: none; border: 0; padding: 4px 2px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .make-dots { display: flex; gap: 10px; height: 34px; align-items: flex-end; }
@@ -255,10 +256,8 @@ html.making #content { opacity: 0; }
 @keyframes make-no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .make-go { padding: 8px 18px; border: 1px solid var(--accent); background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .make-go:hover, .make-go:focus-visible { background: var(--accent); color: var(--bg); }
-.make-out { margin: 0; min-height: 1.6em; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; text-align: center; }
-.make-out a { color: var(--accent); }
 .make-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; }
 .make-alt { display: inline-block; border-color: rgb(57 255 122 / .35); color: var(--dim); text-decoration: none; }
-.make-wait { margin: 0; color: var(--dim); font-size: 13px; text-align: center; }
+.make-wait { margin: 6px 0 0; color: var(--dim); font-size: 13px; text-align: center; }
 .make-close { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 24px; cursor: pointer; }
 .make-close:hover, .make-close:focus-visible { color: var(--accent); }

@@ -1,7 +1,7 @@
 // "make": a swarm made of whatever one word the visitor types.
 //
 //   makeBox()        the big one-word box. Letters only, typed by hand (nothing pasted or dropped in), 2-24 of
-//                    them; the visitor gets a link to /make/<word>. The word has to be a real noun: the Worker's AI
+//                    them; "make it" goes straight to /make/<word>, whose loader shows the link to the page. The word has to be a real noun: the Worker's AI
 //                    declines anything else, and the loader says so.
 //   makeFetch(word)  asks the site's Worker for that word's icon (it draws each word once, with an AI, and keeps it).
 //   makeLoader(word) the small loader shown on /make/<word> while that happens, and what to say if it can't.
@@ -181,7 +181,10 @@
   window.makeLoader = function (word) {
     var box = el("div", { "class": "make-loader", role: "status" });
     var dots = el("div", { "class": "make-dots", "aria-hidden": "true" }); dots.appendChild(el("i")); dots.appendChild(el("i")); dots.appendChild(el("i"));
-    var line = el("p", {}, "making " + word);
+    // "cooking up your page at <link>": the link is this page's own address, there to be read, copied or shared
+    var line = el("p", {}, "cooking up your page at "), here = el("a", { href: linkFor(word) }, location.host + "/make/" + word);
+    if (preview()) here.onclick = function (e) { e.preventDefault(); location.reload(); };
+    line.appendChild(here);
     box.appendChild(dots); box.appendChild(line); document.body.appendChild(box);
     return {
       done: function () { box.classList.add("is-done"); setTimeout(function () { box.remove(); }, 400); },
@@ -209,11 +212,10 @@
       spellcheck: "false", enterkeyhint: "go", placeholder: "word", "aria-describedby": "makeHint" });
     var hint = el("p", { id: "makeHint", "class": "make-hint" }, "one word for a real thing · letters only · typed, not pasted");
     var go = el("button", { type: "submit", "class": "make-go" }, "make it");
-    var out = el("p", { "class": "make-out", "aria-live": "polite" });
     // the two buttons sit side by side: "make it", and "made already" (every word made so far)
     var row = el("p", { "class": "make-row" }); row.appendChild(go); row.appendChild(el("a", { href: madeLink(), "class": "make-go make-alt" }, "made already"));
     var wait = el("p", { "class": "make-wait" }, "this may take a couple seconds while we let an API cook...");
-    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(row); form.appendChild(out); form.appendChild(wait);
+    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(row); form.appendChild(wait);
     box.appendChild(close); box.appendChild(form); document.body.appendChild(box);
 
     var RULES = hint.textContent, back = 0;
@@ -237,15 +239,14 @@
       var raw = input.value, v = raw.toLowerCase().replace(/[^a-z]/g, "").slice(0, 24);
       if (v !== raw.toLowerCase()) nudge(/\s/.test(raw) ? "one word · no spaces" : "letters only · a to z");
       if (v !== raw) input.value = v;
-      out.textContent = ""; go.hidden = false; fit();
+      fit();
     });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var word = input.value;
       if (!WORD.test(word)) { nudge(word.length < 2 ? "at least two letters" : "letters only · a to z"); input.focus(); return; }
-      var a = el("a", { href: linkFor(word) }, location.host + "/make/" + word);
-      if (preview()) a.onclick = function (e) { e.preventDefault(); location.hash = "make=" + word; location.reload(); };
-      out.textContent = "your page: "; out.appendChild(a); go.hidden = true; a.focus();
+      // straight to the word's page; its loader says where that is while the icon is made
+      if (preview()) { location.hash = "make=" + word; location.reload(); } else location.href = linkFor(word);
     });
     close.onclick = shut;
     box.addEventListener("click", function (e) { if (e.target === box) shut(); });
