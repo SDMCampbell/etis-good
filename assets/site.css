@@ -257,8 +257,8 @@ html.making #content { opacity: 0; }
 .make-go:hover, .make-go:focus-visible { background: var(--accent); color: var(--bg); }
 .make-out { margin: 0; min-height: 1.6em; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; text-align: center; }
 .make-out a { color: var(--accent); }
-.make-more { margin: 18px 0 0; font-size: 13px; }
-.make-more a { color: var(--dim); }
-.make-more a:hover, .make-more a:focus-visible { color: var(--accent); }
+.make-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; }
+.make-alt { display: inline-block; border-color: rgb(57 255 122 / .35); color: var(--dim); text-decoration: none; }
+.make-wait { margin: 0; color: var(--dim); font-size: 13px; text-align: center; }
 .make-close { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 24px; cursor: pointer; }
 .make-close:hover, .make-close:focus-visible { color: var(--accent); }

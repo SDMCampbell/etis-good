@@ -210,8 +210,10 @@
     var hint = el("p", { id: "makeHint", "class": "make-hint" }, "one word for a real thing · letters only · typed, not pasted");
     var go = el("button", { type: "submit", "class": "make-go" }, "make it");
     var out = el("p", { "class": "make-out", "aria-live": "polite" });
-    var more = el("p", { "class": "make-more" }); more.appendChild(el("a", { href: madeLink() }, "made already"));   // every word made so far
-    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(go); form.appendChild(out); form.appendChild(more);
+    // the two buttons sit side by side: "make it", and "made already" (every word made so far)
+    var row = el("p", { "class": "make-row" }); row.appendChild(go); row.appendChild(el("a", { href: madeLink(), "class": "make-go make-alt" }, "made already"));
+    var wait = el("p", { "class": "make-wait" }, "this may take a couple seconds while we let an API cook...");
+    form.appendChild(lead); form.appendChild(input); form.appendChild(hint); form.appendChild(row); form.appendChild(out); form.appendChild(wait);
     box.appendChild(close); box.appendChild(form); document.body.appendChild(box);
 
     var RULES = hint.textContent, back = 0;
