@@ -25,9 +25,37 @@ worker/kit.js            the behaviour kit as the AI sees it: every attack, idle
 assets/make-kit.js       the behaviour kit itself: plays those attacks, idles and particles (made pages only)
 made.html                "made already": every word made so far, as tiles (the word and its icon)
 worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
+assets/listening.js      "sam is listening to": the chip on the résumé page showing what's playing on Sam's Spotify
+worker/listening.js      the Worker's side of it: asks Spotify what's playing, and connects the Spotify account
+listening.html           the owner's page for connecting or disconnecting Spotify (/listening; not in the menu)
 wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
 .assetsignore            the files here that aren't part of the website
 ```
+
+## Listening
+
+While a track is playing on Sam's Spotify, the résumé page shows a small chip in its bottom-left corner: **sam is listening to**, with the cover, the title, the artist and a thin line for how far through the track is. It links to the track on Spotify. When nothing is playing (or it's paused, or it's a podcast or an ad) there is no chip at all.
+
+How it works:
+
+1. `assets/listening.js`, loaded last on the résumé page, asks `/api/listening`. Nothing waits on it: the page builds as usual, and if the request is slow or fails there is simply no chip. It asks again when the track is due to end, or every 30 seconds while one plays, every minute while nothing does, and not at all while the tab is hidden or if Spotify was never connected.
+2. `worker/listening.js` asks Spotify's Web API for the track currently playing on the connected account and passes on only what the chip shows. It reuses each answer for up to 30 seconds (per Cloudflare location), so Spotify is asked about twice a minute at most from each, however many visitors there are. There is no AI in this and nothing to pay per visit.
+3. The chip is fixed to the corner, so it never moves the page the swarm is building.
+
+**Setting it up** (once; `/listening` shows the same steps and the exact redirect address):
+
+1. In the Spotify developer dashboard, create an app that uses the Web API, with the redirect address `https://<the site>/api/listening/callback`.
+2. In the Cloudflare dashboard, add the app's keys as the secrets `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`. They must never be committed.
+3. Open `/listening`, type the owner's password (the `REMAKE_KEY` secret, the same one **remake** uses) and press **connect spotify**. Spotify asks for one permission, reading what is currently playing (`user-read-currently-playing`); the site can't see anything else or control playback. The tokens Spotify returns are kept in the `MADE` store under `s:`.
+
+Things to know:
+
+- **Spotify ends the connection six months after the sign-in**, however much it is used. The chip then stops showing and `/listening` says to connect again.
+- **disconnect** on `/listening` (password needed) forgets the tokens and takes the chip off the site.
+- **Explicit tracks keep their name to themselves.** A track Spotify marks explicit shows as "something explicit", with no title, artist, cover or link. Set `LISTENING_EXPLICIT` to `"show"` in `wrangler.jsonc` to show them like any other.
+- Only music shows. Podcast episodes and ads count as nothing playing.
+- Nothing from Spotify is trusted: text is cut to length, links must be https addresses on Spotify's own hosts, and the page writes everything with `textContent` / `setAttribute`.
+- Only someone with the password can attach a Spotify account: the sign-in carries a one-time value that the Worker hands out only after checking the password, and the callback is ignored without it.
 
 ## Make
 

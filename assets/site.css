@@ -263,3 +263,40 @@ html.making #content { opacity: 0; }
 .make-wait { margin: 6px 0 0; color: var(--dim); font-size: 13px; text-align: center; }
 .make-close { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 24px; cursor: pointer; }
 .make-close:hover, .make-close:focus-visible { color: var(--accent); }
+
+/* ---------- "sam is listening to" (assets/listening.js) ----------
+   A small chip fixed in the bottom-left corner of the résumé page while a track is playing on Sam's Spotify: cover,
+   title, artist, and a thin line along the bottom for how far through the track is. Fixed, so it never moves the
+   page the swarm is building. It fades in and its three little bars bounce only when animation is on (.np-moves). */
+.np { position: fixed; left: 12px; bottom: 12px; z-index: 10; width: max-content; max-width: min(300px, calc(100vw - 24px)); font-size: 12px; line-height: 1.35; opacity: 0; pointer-events: none; }
+.np[hidden] { display: none; }
+.np.is-on { opacity: 1; pointer-events: auto; }
+.np.np-moves { transform: translateY(8px); transition: opacity .35s, transform .35s, bottom .3s; }
+.np.np-moves.is-on { transform: none; }
+.np-in { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 12px 10px 8px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px); color: var(--text); text-decoration: none; }
+a.np-in:hover, a.np-in:focus-visible { color: var(--text); border-color: var(--accent); }
+.np-art { display: block; width: 40px; height: 40px; border-radius: 3px; object-fit: cover; background: rgb(57 255 122 / .08); }
+.np-none { display: grid; place-items: center; color: var(--dim); font-size: 18px; border: 1px dashed rgb(57 255 122 / .3); }
+.np-text { display: grid; min-width: 0; }
+.np-name, .np-by, .np-label > span:not(.np-go) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.np-label { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; }
+.np-go { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; }
+a.np-in:hover .np-go, a.np-in:focus-visible .np-go { color: var(--accent); }
+.np-name { color: var(--hi); font-size: 13px; font-weight: 700; }
+.np-by { color: var(--dim); }
+.np-by:empty { display: none; }
+.np-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(57 255 122 / .12); }
+.np-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); }
+.np-eq { display: inline-flex; flex: none; align-items: flex-end; gap: 2px; height: 9px; }
+.np-eq b { width: 2px; height: 100%; background: var(--accent); transform-origin: center bottom; transform: scaleY(.45); }
+.np-eq b:nth-child(2) { transform: scaleY(1); }
+.np-eq b:nth-child(3) { transform: scaleY(.7); }
+.np-moves .np-eq b { animation: np-eq .8s ease-in-out infinite alternate; }
+.np-moves .np-eq b:nth-child(2) { animation-delay: -.5s; }
+.np-moves .np-eq b:nth-child(3) { animation-delay: -.25s; }
+@keyframes np-eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+html.making .np { display: none; }                                   /* not over a made page's loader */
+/* on a phone, clear of "skip intro" while that button is showing (the library hides it with an inline display: none) */
+@media (max-width: 520px) { body:has(.swarm-intro-skip:not([style*="display: none"])) .np { bottom: 56px; } }
+@media print { .np { display: none; } }

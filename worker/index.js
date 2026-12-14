@@ -1,4 +1,4 @@
-// The site's Worker. Everything is still served as static files, except "make":
+// The site's Worker. Everything is still served as static files, except "make" and "listening":
 //
 //   /make/<word>        the résumé page, told to build itself with a swarm of <word>s (index.html does the rest)
 //   /api/make/<word>    GET: the stored icon for a word, or {status: "none"} if nobody has made it yet
@@ -8,6 +8,9 @@
 //                       in the Cloudflare dashboard (never in this repository); without it nothing can be remade.
 //   /api/made           GET: the icons made so far, a page at a time, A to Z or (&sort=recent) newest first (for
 //                       the "made already" page, /made)
+//   /api/listening      what is playing on the owner's Spotify right now, for the "sam is listening to" line on
+//                       the résumé page; and /api/listening/connect, /callback and /disconnect, which attach the
+//                       Spotify account (owner only, same password as remake). All of it is in worker/listening.js.
 //
 // A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't
 // name a thing, and that answer is kept too, so a nonsense word is only ever asked about once. Each one is drawn once and kept in the MADE key-value store, so a link costs
@@ -27,6 +30,7 @@
 import { ask, choose } from "./maker.js";
 import { check, traits } from "./check.js";
 import { singulars, plurals, singularFrom } from "./plural.js";
+import { listening } from "./listening.js";
 
 const WORD = /^[a-z]{2,24}$/;
 const json = (body, status = 200, headers = {}) =>
@@ -40,6 +44,7 @@ export default {
     if (/^\/make\/?$/.test(url.pathname)) return Response.redirect(url.origin + "/#make", 302);
     if ((m = /^\/api\/make\/([^/]+)$/.exec(url.pathname))) return api(m[1], req, env);
     if (url.pathname === "/api/made") return made(url, env);
+    if (/^\/api\/listening(\/|$)/.test(url.pathname)) return listening(req, env, url, { json, locked, foreign });
     return env.ASSETS.fetch(req);
   }
 };
@@ -81,8 +86,7 @@ async function api(raw, req, env) {
   if (req.method !== "POST") return json({ status: "bad" }, 405);
 
   // only this site's own page may ask for a new word
-  const site = req.headers.get("sec-fetch-site"), origin = req.headers.get("origin");
-  if ((site && site !== "same-origin") || (origin && origin !== new URL(req.url).origin)) return json({ status: "bad" }, 403);
+  if (foreign(req)) return json({ status: "bad" }, 403);
 
   if (remake) { const no = await locked(req, env); if (no) return no; }
   const key = remake ? stored.word : word;                  // a remake goes to wherever the icon is kept (snake, for snakes)
@@ -140,6 +144,12 @@ async function api(raw, req, env) {
   } finally {
     await env.MADE.delete("p:" + key);
   }
+}
+
+// true when a request comes from anywhere but one of this site's own pages
+function foreign(req) {
+  const site = req.headers.get("sec-fetch-site"), origin = req.headers.get("origin");
+  return !!((site && site !== "same-origin") || (origin && origin !== new URL(req.url).origin));
 }
 
 // The password for a remake: the x-remake-key header has to match the REMAKE_KEY secret. Returns nothing if it

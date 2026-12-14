@@ -1,5 +1,5 @@
 // How Cloudflare runs the site. The pages are static files served from this folder; worker/index.js handles
-// only /make/<word> and /api/make/<word> (the "make" option on the résumé page).
+// only /make/<word> and /api/... ("make" on the résumé page, and the "sam is listening to" line).
 {
   "name": "etis-good",
   "main": "worker/index.js",
@@ -20,6 +20,10 @@
     "TRAIT_MODEL": "claude-haiku-5-5",
     // limits on brand-new words (a word already made costs nothing to show again)
     "VISITOR_NEW_WORDS_PER_HOUR": "5",
-    "DAILY_NEW_WORDS": "40"
+    "DAILY_NEW_WORDS": "40",
+    // "sam is listening to" (worker/listening.js; needs the SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET secrets, set
+    // in the Cloudflare dashboard, and one sign-in at /listening). A track Spotify marks explicit shows as
+    // "something explicit" with no name; "show" shows those like any other.
+    "LISTENING_EXPLICIT": "veil"
   }
 }
