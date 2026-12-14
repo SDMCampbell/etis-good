@@ -49,7 +49,7 @@
   </header>
   <main class="l-main">
     <p id="state" role="status">checking…</p>
-    <p class="l-note">this page connects the Spotify account behind the "sam is listening to" chip on the résumé. it is for the site's owner: both buttons need the password.</p>
+    <p class="l-note">this page connects the Spotify account behind the "sam is listening to" chip on the home page and the résumé. it is for the site's owner: both buttons need the password.</p>
 
     <form id="form" novalidate>
       <input id="key" type="password" autocomplete="current-password" placeholder="password" aria-label="Password">
@@ -93,7 +93,7 @@
 
       // back from Spotify: the Worker says how it went in the address's #...
       var back = location.hash.replace(/^#/, "");
-      if (back === "connected") tell("connected. play something on Spotify, then open the résumé: the chip shows within half a minute.");
+      if (back === "connected") tell("connected. play something on Spotify, then open the home page: the chip shows within half a minute.");
       else if (back === "failed=denied") tell("Spotify says you cancelled. nothing was connected.", true);
       else if (back === "failed=state") tell("that sign-in was too old or didn't start here. press connect again.", true);
       else if (back === "failed=token") tell("Spotify refused the sign-in. check the two secrets and the redirect address, then try again.", true);

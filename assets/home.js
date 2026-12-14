@@ -1,10 +1,10 @@
-// The home page (home.html): one list of the site's pages, shown in one of three layouts, picked with the
+// The home page (index.html): one list of the site's pages, shown in one of three layouts, picked with the
 // "style" switch at the top left: directory (a listing, one row per page), tiles (a card per page) and showcase
 // (a tall band for the main pages, each with a small picture of the page, and small cards for the rest).
 //
 // All three are the same elements. Each page is one <a class="item"> holding every part any layout needs (its
 // address, a drawing, its name, a short line, a longer one, a button label, a picture panel), and the stylesheet in
-// home.html decides which parts show and where, from html[data-style]. So changing the layout changes no content:
+// index.html decides which parts show and where, from html[data-style]. So changing the layout changes no content:
 // the pieces just have somewhere new to be, and the swarm carries them there (restyle(), at the bottom).
 //
 // To add a page: add an entry to PAGES. To change the wording: edit it here.
@@ -34,9 +34,9 @@
   // go: the label on its button.
   var GROUPS = [["start", "start here"], ["make", "make"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "elsewhere"]];
   var PAGES = [
-    { k: "resume", g: "start", c: GREEN, feat: true, href: "./", path: "/", name: "Résumé", line: "Experience, skills and how to reach me.",
+    { k: "resume", g: "start", c: GREEN, feat: true, href: "resume.html", path: "/resume", name: "Résumé", line: "Experience, skills and how to reach me.",
       long: "Experience, skills and how to reach me, built in front of you by cursors, samurai, robots, wizards or ninjas.", go: "read the résumé →", pan: "resume" },
-    { k: "make", g: "make", c: GREEN, href: "./#make", path: "/make", name: "Make", line: "Type one word. An AI draws it, and a swarm of it builds the page.",
+    { k: "make", g: "make", c: GREEN, href: "resume.html#make", path: "/make", name: "Make", line: "Type one word. An AI draws it, and a swarm of it builds the page.",
       long: "Type one word. An AI draws it and picks how it moves and attacks, and a swarm of it builds the page.", go: "make one →", pan: "make" },
     { k: "made", g: "make", c: GREEN, href: "made.html", path: "/made", name: "Made already", line: "Every word made so far.", go: "see them ↗" },
     { k: "wars", g: "games", c: RED, href: "fight_game.html", path: "/fight_game", name: "Wars", line: "An auto-battler: two swarms fight over a fortress.",
@@ -107,6 +107,9 @@
       var chips = document.getElementById("homeMadeChips"), cap = document.getElementById("homeMadeCap");
       if (chips && words.length) { words.slice(0, 6).forEach(function (w) { var s = document.createElement("span"); s.textContent = w; chips.appendChild(s); }); cap.hidden = false; }
     }).catch(function () {});
+
+  // "Make" opens the one-word box right here (assets/make.js); its link, the box on the résumé page, is the fallback.
+  el.querySelector('[data-k="make"]').addEventListener("click", function (e) { if (typeof window.makeBox === "function") { e.preventDefault(); window.makeBox(); } });
 
   /* ---------------- the style switch ---------------- */
   var STYLES = ["directory", "tiles", "showcase"], root = document.documentElement;

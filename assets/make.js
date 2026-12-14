@@ -22,7 +22,7 @@
   function preview() { return !!window.MAKE_MOCK; }
   function linkFor(word) { return preview() ? "#make=" + word : "/make/" + word; }
   function madeLink() { return preview() ? "made.html" : "/made"; }
-  function home() { return preview() ? location.pathname : "/"; }
+  function home() { return preview() ? location.pathname : "/resume"; }
   function el(tag, attrs, text) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
 
   /* ---------------- the icon ---------------- */

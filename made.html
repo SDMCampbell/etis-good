@@ -88,7 +88,7 @@
       // On the site a word's page is /make/WORD. A preview with no Worker (one that sets window.MADE_MOCK) uses the
       // résumé page with #make=WORD instead.
       var preview = !!window.MADE_MOCK;
-      function pageFor(word) { return preview ? "index.html#make=" + word : "/make/" + word; }
+      function pageFor(word) { return preview ? "resume.html#make=" + word : "/make/" + word; }
       var tiles = document.getElementById("tiles"), status = document.getElementById("status"), more = document.getElementById("more");
       var icons = [], hot = null, total = 0, next = 0;
       // the order: "az" (A to Z) or "recent" (by last made, newest first). The choice is remembered on this device.

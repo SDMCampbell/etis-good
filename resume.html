@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Samuel Campbell · Full Stack Web Developer</title>
+  <meta name="description" content="Samuel Campbell, Full Stack Web Developer in Lexington, SC.">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="Samuel Campbell · Full Stack Web Developer">
+  <meta property="og:description" content="Full Stack Web Developer in Lexington, SC.">
+  <meta property="og:url" content="https://etis-good.samueldcampbell.workers.dev/resume">
+  <meta property="og:image" content="https://etis-good.samueldcampbell.workers.dev/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#050806">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23050806%27/%3E%3Ctext x=%276%27 y=%2724%27 font-family=%27monospace%27 font-size=%2722%27 font-weight=%27700%27 fill=%27%2339FF7A%27%3E%E2%96%B8%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <!-- Motion: devices set to reduce motion get a full-screen notice first, and nothing else, until the visitor picks:
+       play the animation anyway (remembered as motion=on) or see the page without it (remembered as motion=off).
+       This mirrors swarm-intro's own preload, but with that opt-in: it keeps the page blank until the intro starts. -->
+  <!-- Mode: from a #mode=NAME link, else the last one picked, else normal. Sets html[data-mode] for the background. -->
+  <!-- Make: at /make/WORD (or #make=WORD on a preview with no Worker) the swarm is made of that word. The page waits,
+       behind a small loader, for the word's icon before it builds; the mode is "make" and isn't remembered. -->
+  <script>window.MAKE=(function(){var m=/\/make\/([a-z]{2,24})\/?$/.exec(location.pathname)||/[#&]make=([a-z]{2,24})(&|$)/.exec(location.hash);return m?m[1]:null})();</script>
+  <script>window.MODES=["normal","samurai","robot","wizard","ninja"];window.MODE=window.MAKE?"make":(function(){var m=(location.hash.match(/mode=(\w+)/)||[])[1];if(MODES.indexOf(m)<0){try{m=localStorage.getItem("mode")}catch(e){}}if(m==="mech")m="robot";return MODES.indexOf(m)<0?"normal":m})();document.documentElement.setAttribute("data-mode",window.MODE);</script>
+  <script>window.MOTION=(function(){try{var m=localStorage.getItem("motion");if(m==="on")return true;if(m==="off")return false}catch(e){}return !matchMedia("(prefers-reduced-motion: reduce)").matches})();(function(){try{if(!window.MOTION&&localStorage.getItem("motion")!=="off")document.documentElement.classList.add("motion-gate")}catch(e){if(!window.MOTION)document.documentElement.classList.add("motion-gate")}})();(function(){try{if(!window.MOTION)return;var d=document.documentElement;if(window.MAKE){d.classList.add("making");return}d.setAttribute("data-swarm-intro","");var s=document.createElement("style");s.id="swarm-intro-preload";s.textContent="html[data-swarm-intro] body>*{opacity:0;animation:swarm-intro-failsafe 0s 4s forwards}@keyframes swarm-intro-failsafe{to{opacity:1}}";document.head.appendChild(s);}catch(e){}})();</script>
+</head>
+<body>
+  <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
+  <div class="motion-note" id="motionNote" role="dialog" aria-labelledby="motionMsg" hidden>
+    <p id="motionMsg"><span class="gate-only">This page is animated, and </span><span class="gate-off">animation is off because </span>your device is set to reduce motion<span class="gate-only">.</span></p>
+    <p class="motion-choices"><button type="button" id="motionOn">play it anyway</button><span class="gate-only"> <button type="button" id="motionOff">show it without animation</button></span></p>
+  </div>
+  <nav class="modes" aria-label="Display mode">mode: <button type="button" data-mode="normal">normal</button> <button type="button" data-mode="samurai">samurai</button> <button type="button" data-mode="robot">robot</button> <button type="button" data-mode="wizard">wizard</button> <button type="button" data-mode="ninja">ninja</button> <button type="button" id="makeBtn" aria-haspopup="dialog" title="Make the swarm out of any one word">make</button>
+    <label class="swarm-size" title="How many in the swarm (1-30): click to type a number, or use the arrow keys">swarm: <input type="number" id="swarmSize" min="1" max="30" step="1" inputmode="numeric" aria-label="Swarm size, 1 to 30"></label>
+    <label class="type-all"><input type="checkbox" id="typeAll"> type</label>
+    <label class="type-all"><input type="checkbox" id="fightOn"> fight</label>
+    <span class="site-menu-slot" data-here="resume"></span></nav>
+  <main id="content" class="content"></main>
+  <noscript><p class="content">Samuel Campbell · Full Stack Web Developer · Lexington, SC · SamuelDCampbell@gmail.com</p></noscript>
+
+  <script src="assets/menu.js"></script>
+  <script src="assets/resume-data.js"></script>
+  <script src="assets/content.js"></script>
+  <script src="assets/matrix.js"></script>
+  <script src="assets/swarm-intro.js"></script>
+  <script src="assets/samurai.js"></script>
+  <script src="assets/robot.js"></script>
+  <script src="assets/wizard.js"></script>
+  <script src="assets/ninja.js"></script>
+  <script src="assets/make.js"></script>
+  <!-- the mode switcher, the toggles and the swarm itself: shared with the home page (index.html) -->
+  <script src="assets/swarm-page.js"></script>
+  <!-- "sam is listening to": a small chip, bottom left, while a track plays on Sam's Spotify. Loaded last; nothing waits on it. -->
+  <script src="assets/listening.js"></script>
+</body>
+</html>

@@ -4,8 +4,8 @@
 // in place on a narrow one. The group holding the current page is marked.
 (function () {
   var MENU = [
-    ["home", "home.html", "home"],
-    ["resume", "./", "résumé"],
+    ["home", "./", "home"],
+    ["resume", "resume.html", "résumé"],
     ["games", [["game", "fight_game.html", "wars"], ["tower", "tower.html", "tower"]]],
     ["music", [["music", "music.html", "visualizer"], ["amen", "amen.html", "amen"], ["band", "band.html", "band"]]],
     ["misc", [["signs", "signs.html", "signs"]]],

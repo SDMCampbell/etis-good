@@ -1,7 +1,7 @@
-// The swarm set-up shared by the résumé page (index.html) and the home page (home.html): the mode switcher, the
+// The swarm set-up shared by the home page (index.html) and the résumé page (resume.html): the mode switcher, the
 // "make" button, the reduced-motion choice, what each kind of figure does when idle, and launch(), which starts (or
 // restarts) the swarm on #content with the type / fight / swarm-size settings. It used to be an inline script in
-// index.html and is unchanged apart from three hooks a page can set before this file loads, in window.SWARM_PAGE:
+// the résumé page and is unchanged apart from three hooks a page can set before this file loads, in window.SWARM_PAGE:
 //   targets    which elements the swarm builds (a selector; the library's own list if not given)
 //   logo       the word on the intro badge (the résumé's handle if not given)
 //   onLaunch   called with the swarm each time one is started
@@ -16,7 +16,7 @@ document.querySelectorAll(".modes [data-mode]").forEach(function (b) {
     // the hash carries the choice through the reload (storage isn't available everywhere, e.g. sandboxed frames)
     try { localStorage.setItem("mode", b.dataset.mode); } catch (e) {}
     // from a made page (/make/WORD), picking a mode goes back to the résumé itself
-    if (/\/make\//.test(location.pathname)) { location.href = "/#mode=" + b.dataset.mode; return; }
+    if (/\/make\//.test(location.pathname)) { location.href = "/resume#mode=" + b.dataset.mode; return; }
     // ...along with anything else in it (a fight=1 from a link)
     var rest = location.hash.replace(/^#/, "").split("&").filter(function (p) { return p && !/^(mode|make)=/.test(p); });
     location.hash = ["mode=" + b.dataset.mode].concat(rest).join("&"); location.reload();

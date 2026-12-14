@@ -6,7 +6,8 @@ Live: https://etis-good.samueldcampbell.workers.dev
 Stripped back to the bare minimum as a starting point for a new idea.
 
 ```
-index.html               the page, and the single call to the swarm library
+index.html               the home page: every page of the site, in one of three layouts
+resume.html              the résumé (/resume)
 assets/resume-data.js    the content (edit here only)
 assets/content.js        renders the content into plain HTML
 assets/matrix.js         the animated background (one scene per mode)
@@ -25,7 +26,6 @@ worker/kit.js            the behaviour kit as the AI sees it: every attack, idle
 assets/make-kit.js       the behaviour kit itself: plays those attacks, idles and particles (made pages only)
 made.html                "made already": every word made so far, as tiles (the word and its icon)
 worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
-home.html                the home page: every page of the site, in one of three layouts (/home, "home" in the menu; not the front page yet)
 assets/home.js           the home page's list of pages, and the style switch that has the swarm carry them to a new layout
 assets/swarm-page.js     the swarm set-up the résumé and home pages share: modes, toggles, idle behaviour, launch()
 assets/listening.js      "sam is listening to": the chip on the résumé page showing what's playing on Sam's Spotify
@@ -37,13 +37,13 @@ wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made 
 
 ## Home
 
-`/home` lists every page of the site, with the résumé first. It is "home" in the menu, but not the front page yet (that is still the résumé), and it is marked `noindex` until it is.
+The front page (`/`, `index.html`) lists every page of the site, with the résumé first. The résumé itself is at `/resume` (`resume.html`); `/make/WORD` pages are the résumé too.
 
 **style**, at the top left, picks one of three layouts: **directory** (a listing, one row per page), **tiles** (a card per page, in its group) and **showcase** (a tall band with a picture for the résumé, make, amen, wars and the visualizer, and small cards for the rest). The choice is remembered on that device; a link can set it with `#style=NAME`. It opens in tiles.
 
-All three are the same elements. `assets/home.js` writes each page as one `<a class="item">` holding every part any layout needs, and the stylesheet in `home.html` decides which parts show and where, from `html[data-style]`. Changing the layout therefore changes no content: every piece that is on screen before or after the change is held where it was, a free figure flies to its corner, and the two travel to its new place together. Pieces the swarm hasn't built yet aren't carried; they are built where they now belong when the visitor scrolls to them. With animation off, the layout just changes.
+All three are the same elements. `assets/home.js` writes each page as one `<a class="item">` holding every part any layout needs, and the stylesheet in `index.html` decides which parts show and where, from `html[data-style]`. Changing the layout therefore changes no content: every piece that is on screen before or after the change is held where it was, a free figure flies to its corner, and the two travel to its new place together. Pieces the swarm hasn't built yet aren't carried; they are built where they now belong when the visitor scrolls to them. With animation off, the layout just changes.
 
-- Everything the résumé page's swarm does works here too (the modes, make, swarm size, type, fight, skip): both pages load `assets/swarm-page.js`, which used to be an inline script in `index.html`.
+- Everything the résumé page's swarm does works here too (the modes, make, swarm size, type, fight, skip): both pages load `assets/swarm-page.js`, which used to be an inline script in the résumé page.
 - The swarm library gained one thing for this: `pause(true)` now also holds an ordinary swarm (nothing new is started until `pause(false)`), so no piece is being built while it is moved.
 - The "made already" line and the make picture show the number of words made and the latest few, read from `/api/made?sort=recent`.
 - The showcase's pictures are pictures: nothing in them plays.
@@ -51,11 +51,11 @@ All three are the same elements. `assets/home.js` writes each page as one `<a cl
 
 ## Listening
 
-While a track is playing on Sam's Spotify, the résumé page shows a small chip in its bottom-left corner: **sam is listening to**, with the cover, the title, the artist and a thin line for how far through the track is. It links to the track on Spotify. When nothing is playing (or it's paused, or it's a podcast or an ad) there is no chip at all.
+While a track is playing on Sam's Spotify, the home page and the résumé show a small chip in the bottom-left corner: **sam is listening to**, with the cover, the title, the artist and a thin line for how far through the track is. It links to the track on Spotify. When nothing is playing (or it's paused, or it's a podcast or an ad) there is no chip at all.
 
 How it works:
 
-1. `assets/listening.js`, loaded last on the résumé page, asks `/api/listening`. Nothing waits on it: the page builds as usual, and if the request is slow or fails there is simply no chip. It asks again when the track is due to end, or every 30 seconds while one plays, every minute while nothing does, and not at all while the tab is hidden or if Spotify was never connected.
+1. `assets/listening.js`, loaded last on both pages, asks `/api/listening`. Nothing waits on it: the page builds as usual, and if the request is slow or fails there is simply no chip. It asks again when the track is due to end, or every 30 seconds while one plays, every minute while nothing does, and not at all while the tab is hidden or if Spotify was never connected.
 2. `worker/listening.js` asks Spotify's Web API for the track currently playing on the connected account and passes on only what the chip shows. It reuses each answer for up to 30 seconds (per Cloudflare location), so Spotify is asked about twice a minute at most from each, however many visitors there are. There is no AI in this and nothing to pay per visit.
 3. The chip is fixed to the corner, so it never moves the page the swarm is building.
 
@@ -142,7 +142,7 @@ Each mode has its own background, all moving the same way (drifting down, fainte
 
 In samurai, robot, wizard and ninja modes the figures also collide: overlapping samurai shove each other apart, and two that run into each other fast clash, with a spark and both knocked back. swarm-intro still decides every cursor's real route, so this is done with a small offset on each figure that springs back to its cursor; a figure that's mid-cut or firing holds its line.
 
-To add a mode: add its name to `MODES` in `index.html`, a button in the `.modes` nav, and its setup in the script below.
+To add a mode: add its name to `MODES` in `index.html` and `resume.html` (the script in each one's head), a button in each one's `.modes` nav, and its setup in `assets/swarm-page.js`.
 
 Everything from earlier versions (the text rain, drones, tractor mode, the version history and the alternate rooms) is still in the git history.
 

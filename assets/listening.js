@@ -43,7 +43,7 @@
     var eq = el("i", "np-eq"); eq.setAttribute("aria-hidden", "true"); eq.appendChild(el("b")); eq.appendChild(el("b")); eq.appendChild(el("b"));
     label.appendChild(eq); label.appendChild(el("span", "", "sam is listening to"));
     if (d.url) { var go = el("span", "np-go", "spotify ↗"); go.setAttribute("aria-hidden", "true"); label.appendChild(go); }
-    var name = el("span", "np-name", d.veiled ? "something explicit" : d.name), who = el("span", "np-by", d.veiled ? "(title kept off the résumé)" : by);
+    var name = el("span", "np-name", d.veiled ? "something explicit" : d.name), who = el("span", "np-by", d.veiled ? "(title kept off the site)" : by);
     if (!d.veiled) { name.title = d.name; if (by) who.title = by + (d.album ? " · " + d.album : ""); }
     text.appendChild(label); text.appendChild(name); text.appendChild(who);
     var bar = el("span", "np-bar"), fill = el("i"); bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill);

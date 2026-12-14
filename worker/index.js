@@ -1,6 +1,6 @@
 // The site's Worker. Everything is still served as static files, except "make" and "listening":
 //
-//   /make/<word>        the résumé page, told to build itself with a swarm of <word>s (index.html does the rest)
+//   /make/<word>        the résumé page, told to build itself with a swarm of <word>s (resume.html does the rest)
 //   /api/make/<word>    GET: the stored icon for a word, or {status: "none"} if nobody has made it yet
 //                       POST: make it now (asks the AI once, checks what comes back, stores it for good)
 //                       POST ...?remake=1, with the owner's password in an x-remake-key header: draw a made word
@@ -55,7 +55,7 @@ async function page(raw, url, env) {
   const word = raw.toLowerCase();
   if (!WORD.test(word)) return Response.redirect(url.origin + "/#make", 302);
   if (raw !== word || url.pathname.endsWith("/")) return Response.redirect(url.origin + "/make/" + word, 301);
-  const res = await env.ASSETS.fetch(new Request(url.origin + "/", { headers: { accept: "text/html" } }));
+  const res = await env.ASSETS.fetch(new Request(url.origin + "/resume", { headers: { accept: "text/html" } }));
   if (!res.ok) return res;
   const out = new HTMLRewriter()
     .on("head", { element(e) { e.prepend('<base href="/"><meta name="robots" content="noindex">', { html: true }); } })

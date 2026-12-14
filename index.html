@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Samuel Campbell · Full Stack Web Developer</title>
-  <meta name="description" content="Samuel Campbell, Full Stack Web Developer in Lexington, SC.">
-  <meta property="og:type" content="profile">
-  <meta property="og:title" content="Samuel Campbell · Full Stack Web Developer">
-  <meta property="og:description" content="Full Stack Web Developer in Lexington, SC.">
+  <title>Samuel Campbell</title>
+  <meta name="description" content="Samuel Campbell, Full Stack Web Developer in Lexington, SC: résumé, games, music toys and other things built to learn new tools.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Samuel Campbell">
+  <meta property="og:description" content="Full Stack Web Developer in Lexington, SC: résumé, games, music toys and other things built to learn new tools.">
   <meta property="og:url" content="https://etis-good.samueldcampbell.workers.dev/">
   <meta property="og:image" content="https://etis-good.samueldcampbell.workers.dev/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -17,6 +17,106 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/site.css">
+  <!-- Style: the home page's layout: directory, tiles or showcase. From a #style=NAME link, else the last one picked,
+       else tiles. Set here so the page is laid out before the swarm starts building it. -->
+  <script>window.HOME_STYLES=["directory","tiles","showcase"];(function(){var s=(location.hash.match(/style=(\w+)/)||[])[1];if(HOME_STYLES.indexOf(s)<0){try{s=localStorage.getItem("homeStyle")}catch(e){}}document.documentElement.setAttribute("data-style",HOME_STYLES.indexOf(s)<0?"tiles":s)})();</script>
+  <style>
+    /* The home page: every page of the site as one <a class="item">, laid out three ways (assets/home.js builds the
+       items and moves them between layouts). Each rule below is for one layout, picked by html[data-style]. */
+    .home { max-width: 1080px; padding-top: 96px; }
+    .home .item { color: var(--text); text-decoration: none; transition: opacity .25s; }
+    .home .item:hover .i-name, .home .item:focus-visible .i-name { color: var(--accent); }
+    .home .grp[data-g="start"] h2 { display: none; }
+    .home > header { margin-bottom: 28px; }
+    .i-icon { flex: none; width: 44px; height: 44px; fill: none; stroke: var(--tile); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .i-icon .solid { fill: var(--tile); }
+    .i-name { color: var(--hi); }
+    /* a piece on its way to a new layout: dimmed until a figure comes for it, outlined while it is carried */
+    .home .is-waiting { opacity: .45; }
+    .home .is-carried { position: relative; z-index: 3; outline: 1px solid var(--hi); outline-offset: 4px; }
+
+    /* the style switch, top left */
+    .styles { position: fixed; top: 12px; left: 16px; z-index: 10; color: var(--dim); font-size: 12px; }
+    .styles button { background: none; border: 0; padding: 4px 2px; min-height: 32px; font: inherit; color: var(--dim); text-decoration: underline dotted; cursor: pointer; }
+    .styles button[aria-pressed="true"] { color: var(--accent); text-decoration: underline; }
+    @media (max-width: 1040px) { .styles { top: 44px; } }                                   /* under the mode bar when the two would meet */
+    @media (max-width: 700px) { .styles { position: absolute; top: 106px; left: 12px; } .home { padding-top: 150px; } }
+
+    /* ---- directory: a listing, one row per page ---- */
+    [data-style="directory"] .grp { margin: 0 0 34px; }
+    [data-style="directory"] .grp h2 { margin: 0 0 8px; }
+    [data-style="directory"] .grp h2::after { content: "/"; }
+    [data-style="directory"] .item { display: grid; grid-template-columns: 250px minmax(0, 1fr) auto; gap: 16px; padding: 12px 18px; border-top: 1px solid rgb(57 255 122 / .18); }
+    [data-style="directory"] :is(.i-icon, .i-long, .i-pan, .i-num) { display: none; }
+    [data-style="directory"] .i-body { display: contents; }
+    [data-style="directory"] .i-path { color: var(--link); overflow-wrap: anywhere; }
+    [data-style="directory"] .i-name::after { content: " · "; color: var(--text); font-weight: 400; }
+    [data-style="directory"] .i-go { color: var(--dim); white-space: nowrap; }
+    [data-style="directory"] .item.feat { align-items: center; padding: 20px 18px; border: 1px solid var(--accent); border-radius: 4px; background: rgb(57 255 122 / .06); }
+    [data-style="directory"] .feat :is(.i-path, .i-name) { font-size: 18px; font-weight: 700; }
+    [data-style="directory"] .feat .i-path, [data-style="directory"] .feat .i-go { color: var(--accent); }
+    @media (max-width: 700px) { [data-style="directory"] .item { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; } [data-style="directory"] .i-path { grid-column: 1 / -1; } }
+
+    /* ---- tiles: a card per page, in its group ---- */
+    [data-style="tiles"] .grp { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 40px; }
+    [data-style="tiles"] .grp h2 { flex: 0 0 100%; margin: 0; }
+    [data-style="tiles"] .grp[data-g="games"] h2 { color: #FF5C70; }
+    [data-style="tiles"] .grp[data-g="music"] h2 { color: #6FD6FF; }
+    [data-style="tiles"] .grp[data-g="misc"] h2 { color: #F5D547; }
+    [data-style="tiles"] .item { flex: 1 1 230px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 22px 20px 18px;
+      border: 1px solid color-mix(in srgb, var(--tile) 30%, transparent); border-radius: 6px; background: rgb(5 8 6 / .72); }
+    [data-style="tiles"] :is(.i-path, .i-long, .i-pan, .i-num) { display: none; }
+    [data-style="tiles"] .i-body, [data-style="tiles"] .i-main { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+    [data-style="tiles"] .i-name { font-size: 17px; }
+    [data-style="tiles"] .i-line { color: var(--dim); font-size: 13px; }
+    [data-style="tiles"] .i-go { margin-top: 6px; padding: 2px 12px; font-size: 11px; color: var(--tile); border: 1px solid color-mix(in srgb, var(--tile) 50%, transparent); border-radius: 3px; }
+    [data-style="tiles"] .item.feat { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 24px; padding: 28px; border-color: var(--accent); background: rgb(57 255 122 / .06); }
+    [data-style="tiles"] .feat .i-icon { width: 64px; height: 64px; }
+    [data-style="tiles"] .feat .i-body { flex: 1 1 240px; }
+    [data-style="tiles"] .feat .i-name { font-size: 30px; line-height: 1.15; }
+    [data-style="tiles"] .feat .i-line { font-size: 15px; }
+    [data-style="tiles"] .feat .i-go { padding: 8px 18px; font-size: 15px; font-weight: 700; color: var(--bg); background: var(--accent); border: 0; }
+
+    /* ---- showcase: a tall band, with a picture, for each main page; small cards for the rest ---- */
+    [data-style="showcase"] .home { display: flex; flex-wrap: wrap; gap: 16px; max-width: 1032px; }
+    [data-style="showcase"] .home > header { flex: 0 0 100%; padding: 36px 0 56px; }
+    [data-style="showcase"] .home > header h1 { font-size: clamp(40px, 8vw, 84px); line-height: 1; margin-bottom: 14px; }
+    [data-style="showcase"] .home > header .title { font-size: 20px; }
+    [data-style="showcase"] .grp { display: contents; }
+    [data-style="showcase"] .grp h2, [data-style="showcase"] :is(.i-path, .i-icon) { display: none; }
+    [data-style="showcase"] .item.has-pan { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 40px; padding: 56px 0; border-top: 1px solid rgb(57 255 122 / .14); }
+    [data-style="showcase"] .item.flip { flex-direction: row-reverse; }
+    [data-style="showcase"] .has-pan .i-body { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+    [data-style="showcase"] .has-pan .i-main { display: flex; flex-direction: column; gap: 12px; }
+    [data-style="showcase"] .has-pan .i-line { display: none; }
+    [data-style="showcase"] .i-num { font-size: 12px; letter-spacing: .12em; color: var(--accent); }
+    [data-style="showcase"] .has-pan .i-name { font-size: 34px; line-height: 1.15; }
+    [data-style="showcase"] .i-long { color: var(--dim); max-width: 44ch; }
+    [data-style="showcase"] .has-pan .i-go { margin-top: 6px; padding: 8px 18px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); }
+    [data-style="showcase"] .i-pan { flex: 1 1 380px; min-width: 0; min-height: 250px; box-sizing: border-box; padding: 22px; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+      border: 1px solid rgb(57 255 122 / .26); border-radius: 6px; background: rgb(5 8 6 / .72); }
+    [data-style="showcase"] .item:not(.has-pan) { order: 2; flex: 1 1 200px; min-width: 0; padding: 16px 18px; border: 1px solid rgb(57 255 122 / .26); border-radius: 6px; background: rgb(5 8 6 / .72); }
+    [data-style="showcase"] .item:not(.has-pan) :is(.i-name, .i-line) { display: block; }
+    [data-style="showcase"] .item:not(.has-pan) .i-line { color: var(--dim); font-size: 13px; }
+    [data-style="showcase"] .item:not(.has-pan) .i-go { display: none; }
+    [data-style="showcase"] .home > footer { order: 3; flex: 0 0 100%; }
+    /* the showcase's pictures */
+    .i-pan > span { display: block; }
+    .p-job b { color: var(--hi); }
+    .p-job small { display: block; color: var(--dim); font-size: 13px; }
+    .p-word { font-size: 54px; font-weight: 700; line-height: 1.1; text-align: center; color: var(--accent); border-bottom: 2px dashed rgb(57 255 122 / .45); }
+    .p-cap { color: var(--dim); font-size: 12px; text-align: center; }
+    .p-cap[hidden] { display: none; }
+    .i-pan > .p-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .p-chips span { padding: 3px 10px; font-size: 12px; border: 1px solid rgb(57 255 122 / .35); border-radius: 3px; }
+    .i-pan > .p-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+    .p-grid i { height: 34px; border-radius: 2px; }
+    .p-field { position: relative; height: 200px; }
+    .p-field i { position: absolute; width: 8px; height: 8px; border-radius: 50%; }
+    .p-field u { position: absolute; left: 50%; top: 50%; width: 70px; height: 54px; margin: -27px 0 0 -35px; border: 2px solid var(--dim); border-radius: 3px; }
+    .i-pan > .p-bars { display: flex; align-items: flex-end; justify-content: center; gap: min(6px, 1.2vw); height: 190px; }
+    .p-bars i { flex: 0 1 14px; min-width: 2px; border-radius: 2px 2px 0 0; background: #6FD6FF; opacity: .85; }
+  </style>
   <!-- Motion: devices set to reduce motion get a full-screen notice first, and nothing else, until the visitor picks:
        play the animation anyway (remembered as motion=on) or see the page without it (remembered as motion=off).
        This mirrors swarm-intro's own preload, but with that opt-in: it keeps the page blank until the intro starts. -->
@@ -33,17 +133,18 @@
     <p id="motionMsg"><span class="gate-only">This page is animated, and </span><span class="gate-off">animation is off because </span>your device is set to reduce motion<span class="gate-only">.</span></p>
     <p class="motion-choices"><button type="button" id="motionOn">play it anyway</button><span class="gate-only"> <button type="button" id="motionOff">show it without animation</button></span></p>
   </div>
+  <nav class="styles" aria-label="Layout">style: <button type="button" data-style="directory">directory</button> <button type="button" data-style="tiles">tiles</button> <button type="button" data-style="showcase">showcase</button></nav>
   <nav class="modes" aria-label="Display mode">mode: <button type="button" data-mode="normal">normal</button> <button type="button" data-mode="samurai">samurai</button> <button type="button" data-mode="robot">robot</button> <button type="button" data-mode="wizard">wizard</button> <button type="button" data-mode="ninja">ninja</button> <button type="button" id="makeBtn" aria-haspopup="dialog" title="Make the swarm out of any one word">make</button>
     <label class="swarm-size" title="How many in the swarm (1-30): click to type a number, or use the arrow keys">swarm: <input type="number" id="swarmSize" min="1" max="30" step="1" inputmode="numeric" aria-label="Swarm size, 1 to 30"></label>
     <label class="type-all"><input type="checkbox" id="typeAll"> type</label>
     <label class="type-all"><input type="checkbox" id="fightOn"> fight</label>
-    <span class="site-menu-slot" data-here="resume"></span></nav>
-  <main id="content" class="content"></main>
-  <noscript><p class="content">Samuel Campbell · Full Stack Web Developer · Lexington, SC · SamuelDCampbell@gmail.com</p></noscript>
+    <span class="site-menu-slot" data-here="home"></span></nav>
+  <main id="content" class="content home"></main>
+  <noscript><p class="content">Samuel Campbell · Full Stack Web Developer · Lexington, SC · SamuelDCampbell@gmail.com · <a href="resume.html">résumé</a></p></noscript>
 
   <script src="assets/menu.js"></script>
   <script src="assets/resume-data.js"></script>
-  <script src="assets/content.js"></script>
+  <script src="assets/home.js"></script>
   <script src="assets/matrix.js"></script>
   <script src="assets/swarm-intro.js"></script>
   <script src="assets/samurai.js"></script>
@@ -51,7 +152,7 @@
   <script src="assets/wizard.js"></script>
   <script src="assets/ninja.js"></script>
   <script src="assets/make.js"></script>
-  <!-- the mode switcher, the toggles and the swarm itself: shared with the home page -->
+  <!-- the mode switcher, the toggles and the swarm itself: shared with the résumé page -->
   <script src="assets/swarm-page.js"></script>
   <!-- "sam is listening to": a small chip, bottom left, while a track plays on Sam's Spotify. Loaded last; nothing waits on it. -->
   <script src="assets/listening.js"></script>
