@@ -37,6 +37,10 @@
     .n-play { font: inherit; font-weight: 700; padding: 9px 20px; border: 0; border-radius: 3px; background: var(--accent); color: var(--bg); cursor: pointer; }
     .n-play:hover, .n-play:focus-visible { background: var(--hi); outline: none; }
     .n-open { color: var(--link); }
+    /* Spotify's logo (its own white file, unaltered): on a plain dark ground, with clear space of half its height */
+    .n-attr { margin: 26px 0 0; line-height: 0; }
+    .n-attr a, .n-attr > img { display: inline-block; padding: 15px; background: var(--bg); border-radius: 4px; }
+    .n-logo { display: block; width: 110px; height: auto; }
     .n-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; margin-top: 6px; }
     .n-bar { flex: 1 1 auto; height: 4px; background: rgb(57 255 122 / .14); border-radius: 2px; overflow: hidden; }
     .n-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); }

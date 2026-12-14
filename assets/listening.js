@@ -42,12 +42,20 @@
     var text = el("span", "np-text"), label = el("span", "np-label");
     var eq = el("i", "np-eq"); eq.setAttribute("aria-hidden", "true"); eq.appendChild(el("b")); eq.appendChild(el("b")); eq.appendChild(el("b"));
     label.appendChild(eq); label.appendChild(el("span", "", "sam is listening to"));
-    if (d.url) { var go = el("span", "np-go", "spotify ↗"); go.setAttribute("aria-hidden", "true"); label.appendChild(go); }
+    // Spotify's icon (its own white file, unaltered, at the 21px its guidelines allow as the smallest), in a column of
+    // its own with clear space round it. The full logo doesn't fit a chip this small. If the file can't be loaded,
+    // the words "spotify ↗" stand in.
+    var mark = null;
+    if (d.url) {
+      mark = el("img", "np-sp"); mark.alt = "Spotify"; mark.width = 22; mark.height = 21;
+      mark.onerror = function () { mark.remove(); box.classList.remove("has-sp"); var go = el("span", "np-go", "spotify ↗"); go.setAttribute("aria-hidden", "true"); label.appendChild(go); };
+      mark.src = "assets/spotify-icon-white.svg"; box.classList.add("has-sp");
+    }
     var name = el("span", "np-name", d.veiled ? "something explicit" : d.name), who = el("span", "np-by", d.veiled ? "(title kept off the site)" : by);
     if (!d.veiled) { name.title = d.name; if (by) who.title = by + (d.album ? " · " + d.album : ""); }
     text.appendChild(label); text.appendChild(name); text.appendChild(who);
     var bar = el("span", "np-bar"), fill = el("i"); bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill);
-    box.appendChild(art); box.appendChild(text); box.appendChild(bar);
+    box.appendChild(art); box.appendChild(text); if (mark) box.appendChild(mark); box.appendChild(bar);
     chip.textContent = ""; chip.appendChild(box);
     parts = { fill: fill };
   }

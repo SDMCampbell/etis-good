@@ -10,9 +10,9 @@
 //   - one figure walks along the progress line, staying where the track is.
 //   - when the track changes (or stops, or starts) the page is written again and the swarm builds it again.
 //   - "play it here" loads Spotify's embedded player below, on demand. While the visitor's player plays, the
-//     figures circle the cover quickly and bob; paused, they sit down in a row; when the visitor jumps to another
-//     point in the track, they scatter and come back. Before the player is opened they turn slowly while Sam's
-//     track plays, and line up along the bottom when nothing is playing.
+//     figures march round the cover's frame quickly and bob; paused, they stop where they stand; when the visitor jumps
+//     to another point in the track, they leap outwards and come back. Before the player is opened they march slowly while Sam's
+//     track plays, and do whatever their kind usually does when nothing is playing.
 //
 // Spotify's rules for artwork (developer.spotify.com/documentation/design) are why the cover is never cut up,
 // moved, faded or covered: it appears whole, in one step, with nothing drawn on it, and the idle figures keep
@@ -66,6 +66,15 @@
       var open = el("a", "n-open", "open on spotify ↗"); open.href = url; open.target = "_blank"; open.rel = "noopener noreferrer"; acts.appendChild(open);
     }
     if (acts.firstChild) meta.appendChild(acts);
+    // Spotify's logo, as its guidelines ask wherever its content is shown: the official white file, unaltered, 110px
+    // wide (70px is the least allowed), on a plain dark ground with clear space of half its height all round. It is
+    // not something the swarm builds. If the file can't be loaded, the text link above stands in.
+    var attr = el("div", "n-attr"), logo = el("img", "n-logo"); logo.alt = "Spotify"; logo.width = 110; logo.height = 30;
+    logo.onerror = function () { attr.remove(); };
+    logo.src = "assets/spotify-full-logo-white.svg";
+    if (url) { var home = el("a"); home.href = url; home.target = "_blank"; home.rel = "noopener noreferrer"; home.setAttribute("aria-label", "Open this track on Spotify"); home.appendChild(logo); attr.appendChild(home); }
+    else attr.appendChild(logo);
+    meta.appendChild(attr);
     var prog = el("div", "n-prog"), bar = el("div", "n-bar"), fill = el("i");
     bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "How far through the track Sam is"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
     bar.appendChild(fill); prog.appendChild(bar); prog.appendChild(el("p", "n-time", ""));
@@ -159,20 +168,25 @@
   }
 
   /* ---------------- what the free figures do ---------------- */
+  // Free figures keep to a square path 22px outside the cover's frame, like sentries, so they are never over the
+  // cover, the words or Spotify's logo. How fast they go round says what is happening: slowly while Sam's track
+  // plays, quickly (and bobbing in and out) while the visitor's player plays, not at all while that player is
+  // paused or hasn't started. When the visitor jumps to another point in the track they leap outwards for a moment.
+  var phase = 0, phaseAt = 0;
   function idle(a, now) {
     if (!ring.has(a)) ring.set(a, ring.size);
     var i = ring.get(a), n = Math.max(ring.size, 8);
-    if (now < scatterUntil) return { x: scrollX + 40 + Math.random() * (innerWidth - 80), y: scrollY + 80 + Math.random() * (innerHeight - 140), ms: 240, wait: 60 };
     var frame = content.querySelector(".n-frame");
     if (!frame || !state || state.status !== "playing") return null;                        // nothing playing: whatever these figures usually do
-    if (embed.ctl && !embed.playing) {                                                      // the visitor's player is paused: sitting in a row
-      var bar = content.querySelector(".n-bar"), q = (bar || frame).getBoundingClientRect();
-      return { x: q.left + scrollX + q.width * (i + .5) / n, y: q.bottom + scrollY + 30, ms: 600, wait: 900 };
-    }
+    var fast = !!embed.ctl && embed.playing, still = !!embed.ctl && !embed.playing, leap = now < scatterUntil;
+    if (phaseAt) phase += (now - phaseAt) * (still ? 0 : fast ? .0013 : .00035);
+    phaseAt = now;
     var r = frame.getBoundingClientRect(), cx = r.left + scrollX + r.width / 2, cy = r.top + scrollY + r.height / 2;
-    var fast = embed.ctl && embed.playing, R = r.width * .72 + 30 + (fast ? Math.sin(now * .011 + i * 1.7) * 12 : 0);   // outside the frame's corners
-    var ang = i / n * Math.PI * 2 + now * (fast ? .0021 : .00055);
-    return { x: cx + Math.cos(ang) * R - 6, y: cy + Math.sin(ang) * R - 6, ms: fast ? 130 : 220, wait: fast ? 50 : 110 };
+    var h = r.width / 2 + 22 + (leap ? 60 + ((i * 37) % 70) : fast ? Math.sin(now * .011 + i * 1.7) * 8 : 0);
+    var u = (((i / n) * 4 + phase) % 4 + 4) % 4, side = Math.floor(u), f = u - side;
+    var x = side === 0 ? -h + 2 * h * f : side === 1 ? h : side === 2 ? h - 2 * h * f : -h;
+    var y = side === 0 ? -h : side === 1 ? -h + 2 * h * f : side === 2 ? h : h - 2 * h * f;
+    return { x: cx + x - 6, y: cy + y - 6, ms: leap ? 200 : fast ? 130 : 220, wait: leap ? 60 : fast ? 50 : still ? 400 : 110 };
   }
 
   /* ---------------- Spotify's own player, on demand ---------------- */

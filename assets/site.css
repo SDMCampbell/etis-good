@@ -282,6 +282,8 @@ a.np-in:hover, a.np-in:focus-visible { color: var(--text); border-color: var(--a
 .np-name, .np-by, .np-label > span:not(.np-go) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .np-label { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; }
 .np-go { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; }
+.np-in.has-sp { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 11px; }      /* cover, words, Spotify's icon */
+.np-sp { display: block; width: 22px; height: 21px; }
 a.np-in:hover .np-go, a.np-in:focus-visible .np-go { color: var(--accent); }
 .np-name { color: var(--hi); font-size: 13px; font-weight: 700; }
 .np-by { color: var(--dim); }
