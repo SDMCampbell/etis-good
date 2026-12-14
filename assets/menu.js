@@ -1,5 +1,5 @@
 // The site's page menu: a "more" dropdown in the top right of every page. Put <span class="site-menu-slot"
-// data-here="..."></span> where it goes; data-here marks the current page (home, resume, game, music, band, amen, signs, tower, other).
+// data-here="..."></span> where it goes; data-here marks the current page (home, resume, game, now, music, band, amen, signs, tower, other).
 // Pages are grouped: a group is a submenu, which opens to the side on a wide screen (on hover, or a click/tap) and
 // in place on a narrow one. The group holding the current page is marked.
 (function () {
@@ -7,7 +7,7 @@
     ["home", "./", "home"],
     ["resume", "resume.html", "résumé"],
     ["games", [["game", "fight_game.html", "wars"], ["tower", "tower.html", "tower"]]],
-    ["music", [["music", "music.html", "visualizer"], ["amen", "amen.html", "amen"], ["band", "band.html", "band"]]],
+    ["music", [["now", "now.html", "now playing"], ["music", "music.html", "visualizer"], ["amen", "amen.html", "amen"], ["band", "band.html", "band"]]],
     ["misc", [["signs", "signs.html", "signs"]]],
     ["other", "other.html", "other"]
   ];

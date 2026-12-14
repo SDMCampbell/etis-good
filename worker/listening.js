@@ -1,6 +1,6 @@
 // "Sam is listening to": the track playing right now on the site owner's Spotify account, for the résumé page.
 //
-//   /api/listening              GET: {status: "playing", name, artists, album, art, url, progress, duration}
+//   /api/listening              GET: {status: "playing", name, artists, album, art, cover, url, progress, duration}
 //                               or {status: "playing", veiled: true, ...} for a track Spotify marks explicit
 //                               or {status: "idle"}  nothing playing, paused, a podcast or an ad
 //                               or {status: "off"}   Spotify isn't connected (why: unset, none or expired)
@@ -113,7 +113,8 @@ function shape(d, env) {
   const link = t.external_urls && t.external_urls.spotify;
   return {
     status: "playing", name: text(t.name, 160), artists, album: text(album.name, 160),
-    art: cover ? cover.url : null, url: spotifyHost(link, /^open\.spotify\.com$/) ? link : null,
+    art: cover ? cover.url : null, cover: covers.length ? covers[covers.length - 1].url : null,      // (cover: the largest, for /now)
+    url: spotifyHost(link, /^open\.spotify\.com$/) ? link : null,
     progress, duration
   };
 }

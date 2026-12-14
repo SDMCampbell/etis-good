@@ -5,6 +5,10 @@
 //   targets    which elements the swarm builds (a selector; the library's own list if not given)
 //   logo       the word on the intro badge (the résumé's handle if not given)
 //   onLaunch   called with the swarm each time one is started
+//   idle       where a free figure should go: idle(agent, now) gives {x, y, ms, wait}; if it gives nothing, the
+//              mode's own idle behaviour is used
+// and one the page can call: SWARM_PAGE.relaunch() clears the page and has the swarm build it again (for a page
+// whose content has changed).
 var PAGE = window.SWARM_PAGE || {};
 
 // Modes: each one is a different way of using the swarm library to show the content.
@@ -130,13 +134,15 @@ if (!window.MOTION) {
   };
   try { size = Math.min(30, +localStorage.getItem("swarmSize") || size); } catch (e) {}
   var sizeBox = document.getElementById("swarmSize");
+  function pageIdle(base) { return PAGE.idle ? function (a, now) { return PAGE.idle(a, now) || base(a, now); } : base; }
+  PAGE.relaunch = function () { launch(false); };
   function launch(first) {
     slots = new Map();
     if (intro) intro.destroy();
     intro = swarmIntro({ root: "#content", targets: PAGE.targets, logo: first ? (PAGE.logo || RESUME.handle) : false, respectReducedMotion: false,
       color: made ? made.color : undefined,          // a made swarm's boxes and sparks take its icon's colour
       cursors: size, maxCursors: Math.min(30, Math.max(size, narrow ? 14 : 24)),
-      persist: true, idle: kit ? kit.idle : IDLE[MODE], type: typeAll ? "all" : MODE === "normal", fight: fightOn,
+      persist: true, idle: pageIdle(kit ? kit.idle : IDLE[MODE]), type: typeAll ? "all" : MODE === "normal", fight: fightOn,
       // samurai build with an iaijutsu strike: crouch at the corner first, and sheathe before the element appears.
       // A made swarm pauses the same way for its own attack (breathing fire, stomping...), as its kit says.
       buildPause: kit ? kit.aim : MODE === "samurai" ? 330 : 0, revealPause: kit ? kit.finish : MODE === "samurai" ? 580 : 0 });   // the figure modes show text whole unless "type" is on

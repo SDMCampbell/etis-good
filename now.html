@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Now playing · Samuel Campbell</title>
+  <meta name="description" content="What Samuel Campbell is listening to right now, built by a swarm.">
+  <meta name="theme-color" content="#050806">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23050806%27/%3E%3Ctext x=%276%27 y=%2724%27 font-family=%27monospace%27 font-size=%2722%27 font-weight=%27700%27 fill=%27%2339FF7A%27%3E%E2%96%B8%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    /* Now playing: the track on Sam's Spotify, built by the swarm (assets/now.js writes #content and starts it).
+       The cover is shown whole, never cropped, moved or covered (Spotify's rules for artwork): it sits inside a frame
+       of 24 small bricks, 10px clear of them, and the figures carry the bricks in from where they lie scattered. */
+    .content.now-page { max-width: 980px; padding-top: 96px; }
+    .now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 34px 44px; align-items: center; }
+    .n-frame { position: relative; flex: none; width: min(340px, 86vw); aspect-ratio: 1; }
+    .n-cover { position: absolute; inset: 20px; display: block; width: calc(100% - 40px); height: calc(100% - 40px); object-fit: contain; border-radius: 8px; }
+    .n-none { display: grid; place-items: center; font-size: 72px; color: var(--dim); border: 1px dashed rgb(57 255 122 / .3); }
+    .n-brick { position: absolute; background: var(--accent); border-radius: 1px; }
+    .n-brick[data-side="0"] { top: 0; left: calc(var(--k) * 100% / 6); width: calc(100% / 6 - 3px); height: 10px; }
+    .n-brick[data-side="1"] { right: 0; top: calc(var(--k) * 100% / 6); width: 10px; height: calc(100% / 6 - 3px); }
+    .n-brick[data-side="2"] { bottom: 0; left: calc(var(--k) * 100% / 6); width: calc(100% / 6 - 3px); height: 10px; }
+    .n-brick[data-side="3"] { left: 0; top: calc(var(--k) * 100% / 6); width: 10px; height: calc(100% / 6 - 3px); }
+    .n-brick.is-out { opacity: .4; }
+    .n-brick.is-carried { opacity: 1; box-shadow: 0 0 10px var(--accent); }
+    .n-frame.is-built .n-brick { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+    .n-meta { min-width: 0; }
+    .n-label { margin: 0 0 10px; color: var(--dim); font-size: 13px; }
+    .n-title { margin: 0 0 10px; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; letter-spacing: 0; text-transform: none; color: var(--hi); overflow-wrap: anywhere; }   /* exactly as Spotify gives it */
+    .n-by { margin: 0 0 4px; font-size: 18px; color: var(--accent); overflow-wrap: anywhere; }
+    .n-album { margin: 0; color: var(--dim); overflow-wrap: anywhere; }
+    .n-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 24px 0 0; }
+    .n-play { font: inherit; font-weight: 700; padding: 9px 20px; border: 0; border-radius: 3px; background: var(--accent); color: var(--bg); cursor: pointer; }
+    .n-play:hover, .n-play:focus-visible { background: var(--hi); outline: none; }
+    .n-open { color: var(--link); }
+    .n-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+    .n-bar { flex: 1 1 auto; height: 4px; background: rgb(57 255 122 / .14); border-radius: 2px; overflow: hidden; }
+    .n-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); }
+    .n-time { margin: 0; flex: none; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 11ch; text-align: right; }
+    .n-player { max-width: 980px; margin: -56px auto 0; padding: 0 24px 96px; position: relative; z-index: 1; }
+    .n-player[hidden] { display: none; }
+    .n-player iframe { display: block; min-width: 280px; border-radius: 12px; }
+    #npNote { margin: 10px 0 0; color: var(--dim); font-size: 13px; }
+    #npNote:empty { display: none; }
+    @media (max-width: 760px) { .now { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 24px; } .n-prog { margin-top: 0; width: 100%; } }
+    @media (max-width: 700px) { .content.now-page { padding-top: 110px; } .n-player { padding: 0 16px 72px; } }
+  </style>
+  <!-- Motion: devices set to reduce motion get a full-screen notice first, and nothing else, until the visitor picks:
+       play the animation anyway (remembered as motion=on) or see the page without it (remembered as motion=off).
+       This mirrors swarm-intro's own preload, but with that opt-in: it keeps the page blank until the intro starts. -->
+  <!-- Mode: from a #mode=NAME link, else the last one picked, else normal. Sets html[data-mode] for the background. -->
+  <!-- Make: at /make/WORD (or #make=WORD on a preview with no Worker) the swarm is made of that word. The page waits,
+       behind a small loader, for the word's icon before it builds; the mode is "make" and isn't remembered. -->
+  <script>window.MAKE=(function(){var m=/\/make\/([a-z]{2,24})\/?$/.exec(location.pathname)||/[#&]make=([a-z]{2,24})(&|$)/.exec(location.hash);return m?m[1]:null})();</script>
+  <script>window.MODES=["normal","samurai","robot","wizard","ninja"];window.MODE=window.MAKE?"make":(function(){var m=(location.hash.match(/mode=(\w+)/)||[])[1];if(MODES.indexOf(m)<0){try{m=localStorage.getItem("mode")}catch(e){}}if(m==="mech")m="robot";return MODES.indexOf(m)<0?"normal":m})();document.documentElement.setAttribute("data-mode",window.MODE);</script>
+  <script>window.MOTION=(function(){try{var m=localStorage.getItem("motion");if(m==="on")return true;if(m==="off")return false}catch(e){}return !matchMedia("(prefers-reduced-motion: reduce)").matches})();(function(){try{if(!window.MOTION&&localStorage.getItem("motion")!=="off")document.documentElement.classList.add("motion-gate")}catch(e){if(!window.MOTION)document.documentElement.classList.add("motion-gate")}})();(function(){try{if(!window.MOTION)return;var d=document.documentElement;if(window.MAKE){d.classList.add("making");return}d.setAttribute("data-swarm-intro","");var s=document.createElement("style");s.id="swarm-intro-preload";s.textContent="html[data-swarm-intro] body>*{opacity:0;animation:swarm-intro-failsafe 0s 4s forwards}@keyframes swarm-intro-failsafe{to{opacity:1}}";document.head.appendChild(s);}catch(e){}})();</script>
+</head>
+<body>
+  <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
+  <div class="motion-note" id="motionNote" role="dialog" aria-labelledby="motionMsg" hidden>
+    <p id="motionMsg"><span class="gate-only">This page is animated, and </span><span class="gate-off">animation is off because </span>your device is set to reduce motion<span class="gate-only">.</span></p>
+    <p class="motion-choices"><button type="button" id="motionOn">play it anyway</button><span class="gate-only"> <button type="button" id="motionOff">show it without animation</button></span></p>
+  </div>
+  <nav class="modes" aria-label="Display mode">mode: <button type="button" data-mode="normal">normal</button> <button type="button" data-mode="samurai">samurai</button> <button type="button" data-mode="robot">robot</button> <button type="button" data-mode="wizard">wizard</button> <button type="button" data-mode="ninja">ninja</button> <button type="button" id="makeBtn" aria-haspopup="dialog" title="Make the swarm out of any one word">make</button>
+    <label class="swarm-size" title="How many in the swarm (1-30): click to type a number, or use the arrow keys">swarm: <input type="number" id="swarmSize" min="1" max="30" step="1" inputmode="numeric" aria-label="Swarm size, 1 to 30"></label>
+    <label class="type-all"><input type="checkbox" id="typeAll"> type</label>
+    <label class="type-all"><input type="checkbox" id="fightOn"> fight</label>
+    <span class="site-menu-slot" data-here="now"></span></nav>
+  <main id="content" class="content now-page"></main>
+  <!-- Spotify's own player, loaded only when "play it here" is pressed. Outside #content, so the swarm leaves it alone. -->
+  <section id="npPlayer" class="n-player" aria-label="Spotify player" hidden><div id="npEmbed"></div><p id="npNote" role="status"></p></section>
+  <noscript><p class="content">This page shows what Samuel Campbell is listening to, and needs JavaScript. <a href="./">Home</a></p></noscript>
+
+  <script src="assets/menu.js"></script>
+  <script src="assets/matrix.js"></script>
+  <script src="assets/swarm-intro.js"></script>
+  <script src="assets/samurai.js"></script>
+  <script src="assets/robot.js"></script>
+  <script src="assets/wizard.js"></script>
+  <script src="assets/ninja.js"></script>
+  <script src="assets/make.js"></script>
+  <!-- writes the page from what's playing, then loads assets/swarm-page.js (the modes, the toggles and the swarm) -->
+  <script src="assets/now.js"></script>
+</body>
+</html>

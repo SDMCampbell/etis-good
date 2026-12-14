@@ -28,6 +28,8 @@ made.html                "made already": every word made so far, as tiles (the w
 worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
 assets/home.js           the home page's list of pages, and the style switch that has the swarm carry them to a new layout
 assets/swarm-page.js     the swarm set-up the résumé and home pages share: modes, toggles, idle behaviour, launch()
+now.html                 "now playing" (/now): the current track as a page the swarm builds, with Spotify's own player
+assets/now.js            that page: writes it from /api/listening, starts the swarm, and has it react to the player
 assets/listening.js      "sam is listening to": the chip on the résumé page showing what's playing on Sam's Spotify
 worker/listening.js      the Worker's side of it: asks Spotify what's playing, and connects the Spotify account
 listening.html           the owner's page for connecting or disconnecting Spotify (/listening; not in the menu)
@@ -73,6 +75,17 @@ Things to know:
 - Only music shows. Podcast episodes and ads count as nothing playing.
 - Nothing from Spotify is trusted: text is cut to length, links must be https addresses on Spotify's own hosts, and the page writes everything with `textContent` / `setAttribute`.
 - Only someone with the password can attach a Spotify account: the sign-in carries a one-time value that the Worker hands out only after checking the password, and the callback is ignored without it.
+
+## Now playing
+
+`/now` ("now playing" under music in the menu) shows the track playing on Sam's Spotify as a page the swarm builds.
+
+- `assets/now.js` asks `/api/listening` (the same answer the corner chip uses, which now also carries the large cover) and writes the cover, title, artists, album, two buttons and a progress line. Only then does it start the swarm, by loading `assets/swarm-page.js`, so there is something to build. All the modes, make, swarm size, type and fight work here too.
+- The cover sits in a frame of 24 small bricks that start scattered around it. Half the figures carry the bricks in while the others type the title and build the rest; when the last brick lands, the cover shows. One figure then walks the progress line, staying where the track is.
+- When the track changes, or playback stops or starts, the page is written again and the swarm builds it again. With nothing playing it says so, and the figures do whatever their kind usually does.
+- **play it here** loads Spotify's own embedded player below the page (nothing from Spotify loads until it is pressed). The figures follow the visitor's player: playing, they circle the cover quickly and bob; paused, they sit in a row under the progress line; when the visitor jumps to another point in the track, they scatter and come back. Before the player is opened they turn slowly around the cover. A paused player follows Sam to his next track; a playing one is left alone.
+- **Spotify's rules for artwork** (developer.spotify.com/documentation/design) shape the page: the cover is never cropped, cut up, animated or covered. It appears whole, in one step, 10px clear of its frame, with nothing drawn on it, and idle figures keep outside the frame. The title, artists and album are shown exactly as Spotify gives them (no upper-casing) and link to Spotify.
+- Two hooks were added to `assets/swarm-page.js` for this page: `SWARM_PAGE.idle` (where a free figure should go) and `SWARM_PAGE.relaunch()` (build the page again).
 
 ## Make
 
