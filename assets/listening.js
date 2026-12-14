@@ -1,5 +1,6 @@
-// "sam is listening to": a small chip in the bottom-left corner of the résumé page showing the track playing on
-// Sam's Spotify right now: cover, title, artist and a thin progress line, linking to the track on Spotify.
+// "sam is listening to": a small chip in the bottom-left corner of the home page and the résumé showing the track
+// playing on Sam's Spotify right now: cover, title, artist and a thin progress line. It links to the site's "now
+// playing" page (/now); the Spotify icon on it links to the track on Spotify.
 //
 // Nothing waits on it. The page builds as usual; this asks the Worker (/api/listening, see worker/listening.js)
 // on the side and shows the chip only if something is playing. Nothing playing, a pause, a podcast, Spotify not
@@ -26,12 +27,12 @@
   function https(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : null; }
   function draw(d) {
     d = Object.assign({}, d, { url: https(d.url), art: https(d.art), name: String(d.name == null ? "" : d.name), artists: Array.isArray(d.artists) ? d.artists.map(String) : [] });
-    var box = d.url ? el("a", "np-in") : el("div", "np-in");
     var by = d.artists.join(", ");
-    if (d.url) {
-      box.href = d.url; box.target = "_blank"; box.rel = "noopener noreferrer";
-      box.setAttribute("aria-label", "Sam is listening to " + d.name + (by ? " by " + by : "") + ". Opens the track on Spotify.");
-    }
+    // The chip is two links side by side: the cover and words go to the site's own "now playing" page (/now), and
+    // Spotify's icon goes to the track on Spotify (its guidelines want its content to link back to it).
+    var box = el("div", "np-in"), main = el("a", "np-main");
+    main.href = "now.html";
+    main.setAttribute("aria-label", "Sam is listening to " + (d.veiled ? "something explicit" : d.name + (by ? " by " + by : "")) + ". Opens the now playing page.");
     var art;
     if (d.art) {
       art = el("img", "np-art"); art.alt = ""; art.width = 40; art.height = 40; art.decoding = "async";
@@ -42,20 +43,23 @@
     var text = el("span", "np-text"), label = el("span", "np-label");
     var eq = el("i", "np-eq"); eq.setAttribute("aria-hidden", "true"); eq.appendChild(el("b")); eq.appendChild(el("b")); eq.appendChild(el("b"));
     label.appendChild(eq); label.appendChild(el("span", "", "sam is listening to"));
-    // Spotify's icon (its own white file, unaltered, at the 21px its guidelines allow as the smallest), in a column of
-    // its own with clear space round it. The full logo doesn't fit a chip this small. If the file can't be loaded,
-    // the words "spotify ↗" stand in.
-    var mark = null;
-    if (d.url) {
-      mark = el("img", "np-sp"); mark.alt = "Spotify"; mark.width = 22; mark.height = 21;
-      mark.onerror = function () { mark.remove(); box.classList.remove("has-sp"); var go = el("span", "np-go", "spotify ↗"); go.setAttribute("aria-hidden", "true"); label.appendChild(go); };
-      mark.src = "assets/spotify-icon-white.svg"; box.classList.add("has-sp");
-    }
     var name = el("span", "np-name", d.veiled ? "something explicit" : d.name), who = el("span", "np-by", d.veiled ? "(title kept off the site)" : by);
     if (!d.veiled) { name.title = d.name; if (by) who.title = by + (d.album ? " · " + d.album : ""); }
     text.appendChild(label); text.appendChild(name); text.appendChild(who);
+    main.appendChild(art); main.appendChild(text); box.appendChild(main);
+    // Spotify's icon (its own white file, unaltered, at the 21px its guidelines allow as the smallest), with clear
+    // space round it. The full logo doesn't fit a chip this small. If the file can't be loaded, the words
+    // "spotify ↗" stand in.
+    if (d.url) {
+      var out = el("a", "np-out"), mark = el("img", "np-sp");
+      out.href = d.url; out.target = "_blank"; out.rel = "noopener noreferrer"; out.setAttribute("aria-label", "Open this track on Spotify");
+      mark.alt = ""; mark.width = 22; mark.height = 21;
+      mark.onerror = function () { mark.remove(); out.classList.add("np-go"); out.textContent = "spotify ↗"; };
+      mark.src = "assets/spotify-icon-white.svg";
+      out.appendChild(mark); box.appendChild(out); box.classList.add("has-sp");
+    }
     var bar = el("span", "np-bar"), fill = el("i"); bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill);
-    box.appendChild(art); box.appendChild(text); if (mark) box.appendChild(mark); box.appendChild(bar);
+    box.appendChild(bar);
     chip.textContent = ""; chip.appendChild(box);
     parts = { fill: fill };
   }

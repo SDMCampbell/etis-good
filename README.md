@@ -54,7 +54,7 @@ All three are the same elements. `assets/home.js` writes each page as one `<a cl
 
 ## Listening
 
-While a track is playing on Sam's Spotify, the home page and the résumé show a small chip in the bottom-left corner: **sam is listening to**, with the cover, the title, the artist and a thin line for how far through the track is. It links to the track on Spotify. When nothing is playing (or it's paused, or it's a podcast or an ad) there is no chip at all.
+While a track is playing on Sam's Spotify, the home page and the résumé show a small chip in the bottom-left corner: **sam is listening to**, with the cover, the title, the artist and a thin line for how far through the track is. The chip links to the site's own "now playing" page (`/now`); the Spotify icon on it links to the track on Spotify. When nothing is playing (or it's paused, or it's a podcast or an ad) there is no chip at all.
 
 How it works:
 

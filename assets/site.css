@@ -273,18 +273,23 @@ html.making #content { opacity: 0; }
 .np.is-on { opacity: 1; pointer-events: auto; }
 .np.np-moves { transform: translateY(8px); transition: opacity .35s, transform .35s, bottom .3s; }
 .np.np-moves.is-on { transform: none; }
-.np-in { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 12px 10px 8px; overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px); color: var(--text); text-decoration: none; }
-a.np-in:hover, a.np-in:focus-visible { color: var(--text); border-color: var(--accent); }
+.np-in { position: relative; display: flex; align-items: center; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px); color: var(--text); }
+.np-in:hover, .np-in:focus-within { border-color: var(--accent); }
+/* the chip's two links: the cover and words (to /now), and Spotify's icon (to the track on Spotify) */
+.np-main { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 12px 10px 8px; color: var(--text); text-decoration: none; }
+.np-main:hover, .np-main:focus-visible { color: var(--text); }
+.np-in.has-sp .np-main { padding-right: 0; }
+.np-out { flex: none; display: block; padding: 11px 12px 13px 11px; line-height: 0; }
+.np-out.np-go { padding: 8px 12px 10px 10px; line-height: 1.35; font-size: 11px; color: var(--dim); }
 .np-art { display: block; width: 40px; height: 40px; border-radius: 3px; object-fit: cover; background: rgb(57 255 122 / .08); }
 .np-none { display: grid; place-items: center; color: var(--dim); font-size: 18px; border: 1px dashed rgb(57 255 122 / .3); }
 .np-text { display: grid; min-width: 0; }
 .np-name, .np-by, .np-label > span:not(.np-go) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .np-label { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; }
-.np-go { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; }
-.np-in.has-sp { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 11px; }      /* cover, words, Spotify's icon */
+.np-go { white-space: nowrap; }
+.np-out.np-go:hover, .np-out.np-go:focus-visible { color: var(--accent); }
 .np-sp { display: block; width: 22px; height: 21px; }
-a.np-in:hover .np-go, a.np-in:focus-visible .np-go { color: var(--accent); }
 .np-name { color: var(--hi); font-size: 13px; font-weight: 700; }
 .np-by { color: var(--dim); }
 .np-by:empty { display: none; }
