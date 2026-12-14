@@ -2,11 +2,90 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Swarm Sign · Samuel Campbell</title>
-  <!-- this page moved to /signs; keep old links (and their ?say= messages) working -->
-  <script>location.replace("signs.html" + location.search + location.hash);</script>
-  <meta http-equiv="refresh" content="0; url=signs.html">
-  <link rel="canonical" href="signs.html">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Other · Samuel Campbell</title>
+  <meta name="description" content="Other applications by Samuel Campbell, each on its own subdomain: Agent Board &amp; Lounge, Mobile Samurai and Mechaijutsu.">
+  <meta name="theme-color" content="#050806">
+  <!-- /other used to be Swarm Sign's address: an old link that carries a sign message or style still opens the sign -->
+  <script>if (/[?&](say|style)=/.test(location.search)) location.replace("signs.html" + location.search + location.hash);</script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23050806%27/%3E%3Ctext x=%276%27 y=%2724%27 font-family=%27monospace%27 font-size=%2722%27 font-weight=%27700%27 fill=%27%2339FF7A%27%3E%E2%96%B8%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    /* Other: tiles linking to applications that live on their own subdomains. To add one, copy an <a class="o-tile">
+       block in <main>: its link, a colour (--tile), a small line drawing (48 x 48, drawn in that colour), its name
+       and its address. No swarm on this page. */
+    body.other-page { font-size: 13px; }
+    .o-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 18px 6px; position: relative; z-index: 2; }
+    .o-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
+    .o-top .site-menu { margin-left: auto; }
+    .o-note { margin: 0; padding: 0 18px 16px; color: var(--dim); }
+    #tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; padding: 0 18px 40px; max-width: 1040px; }
+    @media (max-width: 400px) { #tiles { padding: 0 12px 28px; } .o-top { padding-left: 12px; padding-right: 12px; } .o-note { padding-left: 12px; padding-right: 12px; } }
+    .o-tile { --tile: var(--accent); display: grid; justify-items: center; align-content: start; gap: 6px; padding: 30px 16px 22px; text-align: center; text-decoration: none;
+      color: var(--text); border: 1px solid color-mix(in srgb, var(--tile) 26%, transparent); border-radius: 6px; background: rgb(5 8 6 / .72); }
+    .o-tile:hover, .o-tile:focus-visible { color: var(--text); border-color: var(--tile); background: color-mix(in srgb, var(--tile) 8%, rgb(5 8 6 / .8)); }
+    .o-tile:focus-visible { outline: 1px dashed var(--tile); outline-offset: 3px; }
+    .o-icon { display: block; width: 72px; height: 72px; margin-bottom: 10px; overflow: visible; fill: none; stroke: var(--tile); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .o-icon .solid { fill: var(--tile); }
+    .o-name { max-width: 100%; font-size: 16px; font-weight: 700; color: var(--hi); overflow-wrap: anywhere; }
+    .o-host { max-width: 100%; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
+    .o-go { margin-top: 10px; padding: 3px 12px; font-size: 11px; color: var(--tile); border: 1px solid color-mix(in srgb, var(--tile) 45%, transparent); border-radius: 3px; }
+    .o-tile:hover .o-go, .o-tile:focus-visible .o-go { color: var(--bg); background: var(--tile); border-color: var(--tile); }
+    /* a little lift on the hovered tile's drawing, unless the visitor chose "without animation" */
+    html.moves .o-icon { transition: transform .18s ease-out; }
+    html.moves .o-tile:hover .o-icon, html.moves .o-tile:focus-visible .o-icon { transform: translateY(-4px); }
+  </style>
 </head>
-<body><p><a href="signs.html">Swarm Sign has moved here.</a></p></body>
+<body class="other-page">
+  <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
+  <header class="o-top">
+    <h1>OTHER</h1>
+    <span class="site-menu-slot" data-here="other"></span>
+  </header>
+  <p class="o-note">other apps, each on its own subdomain.</p>
+  <main id="tiles">
+    <a class="o-tile" href="https://bigboardenergy.dooged.com/" style="--tile: #39FF7A">
+      <!-- a board: three columns of cards -->
+      <svg class="o-icon" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="4" y="8" width="40" height="32" rx="3"/>
+        <rect class="solid" x="9" y="14" width="8" height="5" rx="1"/><rect x="9" y="23" width="8" height="9" rx="1"/>
+        <rect x="20" y="14" width="8" height="9" rx="1"/><rect class="solid" x="20" y="27" width="8" height="5" rx="1"/>
+        <rect x="31" y="14" width="8" height="5" rx="1"/>
+      </svg>
+      <span class="o-name">Agent Board &amp; Lounge</span>
+      <span class="o-host">bigboardenergy.dooged.com</span>
+      <span class="o-go" aria-hidden="true">open ↗</span>
+    </a>
+    <a class="o-tile" href="https://iai.dooged.com/" style="--tile: #FF5C70">
+      <!-- a sword: grip, guard and a long curved blade, with the arc of a cut behind it -->
+      <svg class="o-icon" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 42 L14 34" stroke-width="3.4"/>
+        <path d="M10.5 30.5 L17.5 37.5" stroke-width="2.6"/>
+        <path d="M15 33 Q30 24 43 5 Q33 21 17.5 35.5"/>
+        <path d="M9 17 Q20 6 34 9" stroke-dasharray="1 5" opacity=".7"/>
+      </svg>
+      <span class="o-name">Mobile Samurai</span>
+      <span class="o-host">iai.dooged.com</span>
+      <span class="o-go" aria-hidden="true">open ↗</span>
+    </a>
+    <a class="o-tile" href="https://mjs.dooged.com/" style="--tile: #6FD6FF">
+      <!-- a machine's head: angular shell, a lit visor, an antenna -->
+      <svg class="o-icon" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M12 18 L18 10 H30 L36 18 V32 L30 40 H18 L12 32 Z"/>
+        <path class="solid" d="M16 21 H32 L29 27 H19 Z"/>
+        <path d="M24 10 V4 M12 22 H8 V29 H12 M36 22 H40 V29 H36 M21 34 H27"/>
+      </svg>
+      <span class="o-name">Mechaijutsu</span>
+      <span class="o-host">mjs.dooged.com</span>
+      <span class="o-go" aria-hidden="true">open ↗</span>
+    </a>
+  </main>
+
+  <script>window.MODE = "normal"; /* motion: the visitor's choice from the résumé page ("play it anyway" / "without animation") wins over the device setting */ window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })(); if (window.MOTION) document.documentElement.classList.add("moves");</script>
+  <script src="assets/menu.js"></script>
+  <script src="assets/matrix.js"></script>
+</body>
 </html>
