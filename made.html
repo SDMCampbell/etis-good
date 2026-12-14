@@ -27,7 +27,7 @@
     /* the order, in the status line: reads as text, works as a button (A to Z <-> by last made) */
     #sort { font: inherit; color: var(--accent); background: none; border: 0; border-bottom: 1px dashed var(--accent); padding: 0; cursor: pointer; white-space: nowrap; }
     #sort:hover, #sort:focus-visible { color: var(--hi); border-bottom-style: solid; outline: none; }
-    /* a tile is never narrower than its "last made N days ago" line needs, at any window width */
+    /* a tile is never narrower than its "last made ..." line needs, at any window width */
     #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
     @media (max-width: 400px) { #tiles { padding: 0 12px 28px; } .md-top { padding-left: 12px; padding-right: 12px; } #status { padding-left: 12px; padding-right: 12px; } }   /* two tiles across on a phone */
     .md-tile { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 0 8px 10px; border: 1px solid rgb(57 255 122 / .16); border-radius: 6px; background: rgb(5 8 6 / .72); overflow: hidden; }
@@ -94,14 +94,22 @@
       // the order: "az" (A to Z) or "recent" (by last made, newest first). The choice is remembered on this device.
       var sort = "az"; try { if (localStorage.getItem("madeSort") === "recent") sort = "recent"; } catch (e) {}
 
-      // "last made today / 1 day ago / N days ago": whole days on the visitor's own calendar since it was last made
-      // (from the time when that was stored, else from the day that was). made() is that day, for the tooltip.
+      // "last made ...": when the time it was last made is stored and that is less than a day ago, in whole hours
+      // ("<1 hour ago", "1 hour ago", "N hours ago"); otherwise in whole days on the visitor's own calendar
+      // ("today", "1 day ago", "N days ago"). Older entries have only the day stored, so they are always in days.
+      // made() is that moment (or day), for the tooltip; timed() says whether the time of day is known.
+      function timed(w) { return !!w.at && !isNaN(new Date(w.at)); }
       function made(w) {
-        var d = w.at ? new Date(w.at) : /^\d{4}-\d\d-\d\d$/.test(w.made || "") ? new Date(+w.made.slice(0, 4), +w.made.slice(5, 7) - 1, +w.made.slice(8, 10)) : null;
+        var d = timed(w) ? new Date(w.at) : /^\d{4}-\d\d-\d\d$/.test(w.made || "") ? new Date(+w.made.slice(0, 4), +w.made.slice(5, 7) - 1, +w.made.slice(8, 10)) : null;
         return d && !isNaN(d) ? d : null;
       }
-      function ago(d) {
-        var now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+      function ago(d, exact) {
+        var now = new Date();
+        if (exact && now - d < 864e5) {                                          // (a clock a little behind counts as just made)
+          var hours = Math.floor((now - d) / 36e5);
+          return hours < 1 ? "<1 hour ago" : hours === 1 ? "1 hour ago" : hours + " hours ago";
+        }
+        var days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
         return days <= 0 ? "today" : days === 1 ? "1 day ago" : days + " days ago";
       }
       function tile(w) {
@@ -115,8 +123,9 @@
         a.appendChild(holder); a.appendChild(word); box.appendChild(a);
         var day = made(w);
         if (day) {
-          var date = document.createElement("span"); date.className = "md-date"; date.textContent = "last made " + ago(day);
-          date.title = day.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });      // the date itself, on hover
+          var date = document.createElement("span"); date.className = "md-date"; date.textContent = "last made " + ago(day, timed(w));
+          // the date itself on hover, with the time of day when that is known
+          date.title = timed(w) ? day.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : day.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
           box.appendChild(date);
         }
         var re = document.createElement("button"); re.type = "button"; re.className = "md-remake"; re.textContent = "remake";
