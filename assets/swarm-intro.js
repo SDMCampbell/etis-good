@@ -1043,7 +1043,7 @@ function swarmIntro(options = {}) {
             // There's always something to rebuild in a fight, so the skip button goes once nothing new is waiting.
             if (options.fight && !queue.length && typeof skipBtn !== "undefined" && skipBtn)
                 skipBtn.style.display = "none";
-            if (options.fight && a.team === "attack") {
+            if (options.fight && a.team === "attack" && !warPaused) {
                 a.working = true;
                 const did = await attack(a);
                 a.working = false;
@@ -1051,14 +1051,17 @@ function swarmIntro(options = {}) {
                     await wander(a);
                 continue;
             }
-            if (options.fight && a.team === "defend") {
+            if (options.fight && a.team === "defend" && !warPaused) {
                 a.working = true;
                 const did = await defend(a);
                 a.working = false;
                 if (did)
                     continue;
             }
-            const el = take();
+            // etis-good patch: pause(true) also holds an ordinary swarm: nothing new is started (builds under way
+            // finish, and jobs given with act() still run) until pause(false). The home page uses it while the
+            // figures carry its pieces to a new layout.
+            const el = warPaused ? null : take();
             if (el) {
                 a.idleUntil = 0;
                 a.working = true;
@@ -1172,7 +1175,8 @@ function swarmIntro(options = {}) {
             return true;
         },
         remove: (a) => { if (!a.dead) kill(a); },
-        // a custom job for a free puppet: fn(agent, moveTo, wait) runs as its next job (e.g. a dash out and back)
+        // a custom job for a free puppet: fn(agent, moveTo, wait) runs as its next job (e.g. a dash out and back).
+        // etis-good patch: it works in an ordinary (persistent) swarm too, where the job comes before any building.
         act: (a, fn) => {
             if (a.dead || a.working || a.job)
                 return false;

@@ -25,12 +25,29 @@ worker/kit.js            the behaviour kit as the AI sees it: every attack, idle
 assets/make-kit.js       the behaviour kit itself: plays those attacks, idles and particles (made pages only)
 made.html                "made already": every word made so far, as tiles (the word and its icon)
 worker/samples.js        hand-drawn icons: the example shown to the AI, and the mock maker's answers
+home.html                the home page: every page of the site, in one of three layouts (/home, "home" in the menu; not the front page yet)
+assets/home.js           the home page's list of pages, and the style switch that has the swarm carry them to a new layout
+assets/swarm-page.js     the swarm set-up the résumé and home pages share: modes, toggles, idle behaviour, launch()
 assets/listening.js      "sam is listening to": the chip on the résumé page showing what's playing on Sam's Spotify
 worker/listening.js      the Worker's side of it: asks Spotify what's playing, and connects the Spotify account
 listening.html           the owner's page for connecting or disconnecting Spotify (/listening; not in the menu)
 wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
 .assetsignore            the files here that aren't part of the website
 ```
+
+## Home
+
+`/home` lists every page of the site, with the résumé first. It is "home" in the menu, but not the front page yet (that is still the résumé), and it is marked `noindex` until it is.
+
+**style**, at the top left, picks one of three layouts: **directory** (a listing, one row per page), **tiles** (a card per page, in its group) and **showcase** (a tall band with a picture for the résumé, make, amen, wars and the visualizer, and small cards for the rest). The choice is remembered on that device; a link can set it with `#style=NAME`. It opens in tiles.
+
+All three are the same elements. `assets/home.js` writes each page as one `<a class="item">` holding every part any layout needs, and the stylesheet in `home.html` decides which parts show and where, from `html[data-style]`. Changing the layout therefore changes no content: every piece that is on screen before or after the change is held where it was, a free figure flies to its corner, and the two travel to its new place together. Pieces the swarm hasn't built yet aren't carried; they are built where they now belong when the visitor scrolls to them. With animation off, the layout just changes.
+
+- Everything the résumé page's swarm does works here too (the modes, make, swarm size, type, fight, skip): both pages load `assets/swarm-page.js`, which used to be an inline script in `index.html`.
+- The swarm library gained one thing for this: `pause(true)` now also holds an ordinary swarm (nothing new is started until `pause(false)`), so no piece is being built while it is moved.
+- The "made already" line and the make picture show the number of words made and the latest few, read from `/api/made?sort=recent`.
+- The showcase's pictures are pictures: nothing in them plays.
+- To add a page or change the wording, edit `PAGES` in `assets/home.js`.
 
 ## Listening
 
