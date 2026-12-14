@@ -13,7 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/site.css">
   <style>
-    /* Made already: every word that has been made into a swarm (the "make" option on the résumé), A to Z. Each tile
+    /* Made already: every word that has been made into a swarm (the "make" option on the résumé), A to Z or, with a
+       click on those words in the line under the heading, by when each was last made (newest first). Each tile
        is the word and its icon, linking to that word's page, with the date it was last made and a "remake" button.
        Remake is the site owner's: it asks for a password, and the Worker only redraws the word if that matches its
        REMAKE_KEY secret. The icons come from /api/made and are drawn by make.js. */
@@ -22,7 +23,10 @@
     .md-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
     .md-top .site-menu { margin-left: auto; }
     #status { margin: 0; padding: 0 18px 14px; color: var(--dim); min-height: 1.6em; }
-    #status a { color: var(--accent); }
+    #status a { color: var(--accent); white-space: nowrap; }
+    /* the order, in the status line: reads as text, works as a button (A to Z <-> by last made) */
+    #sort { font: inherit; color: var(--accent); background: none; border: 0; border-bottom: 1px dashed var(--accent); padding: 0; cursor: pointer; white-space: nowrap; }
+    #sort:hover, #sort:focus-visible { color: var(--hi); border-bottom-style: solid; outline: none; }
     /* a tile is never narrower than its "last made N days ago" line needs, at any window width */
     #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; padding: 0 18px 28px; max-width: 1180px; }
     @media (max-width: 400px) { #tiles { padding: 0 12px 28px; } .md-top { padding-left: 12px; padding-right: 12px; } #status { padding-left: 12px; padding-right: 12px; } }   /* two tiles across on a phone */
@@ -87,6 +91,8 @@
       function pageFor(word) { return preview ? "index.html#make=" + word : "/make/" + word; }
       var tiles = document.getElementById("tiles"), status = document.getElementById("status"), more = document.getElementById("more");
       var icons = [], hot = null, total = 0, next = 0;
+      // the order: "az" (A to Z) or "recent" (by last made, newest first). The choice is remembered on this device.
+      var sort = "az"; try { if (localStorage.getItem("madeSort") === "recent") sort = "recent"; } catch (e) {}
 
       // "last made today / 1 day ago / N days ago": whole days on the visitor's own calendar since it was last made
       // (from the time when that was stored, else from the day that was). made() is that day, for the tooltip.
@@ -155,21 +161,37 @@
       });
       function say() {
         status.textContent = "";
-        status.appendChild(document.createTextNode(total ? total + (total === 1 ? " word" : " words") + " so far, A to Z · " : "nothing made yet · "));
+        if (total) {
+          status.appendChild(document.createTextNode(total + (total === 1 ? " word" : " words") + " so far, "));
+          var b = document.createElement("button"); b.type = "button"; b.id = "sort"; b.textContent = sort === "recent" ? "by last made" : "A to Z";
+          b.title = sort === "recent" ? "change the order to A to Z" : "change the order to by last made";
+          b.onclick = function () { resort(sort === "recent" ? "az" : "recent"); };
+          status.appendChild(b); status.appendChild(document.createTextNode(" · "));
+        } else status.appendChild(document.createTextNode("nothing made yet · "));
         var a = document.createElement("a"); a.href = preview ? "index.html#make" : "/#make"; a.textContent = total ? "make your own" : "make the first";
         status.appendChild(a);
       }
-      function load() {
+      // change the order: the tiles are cleared and the list is asked for again from the top
+      function resort(to) {
+        sort = to; try { localStorage.setItem("madeSort", sort); } catch (e) {}
+        tiles.textContent = ""; icons.length = 0; hot = null; next = 0;
+        load(true);
+      }
+      var asked = 0;
+      function load(refocus) {
         more.hidden = true;
-        var ask = preview ? Promise.resolve(window.MADE_MOCK(next)) : fetch("/api/made?from=" + next).then(function (r) { return r.json(); });
+        var mine = ++asked, order = sort;
+        var ask = preview ? Promise.resolve(window.MADE_MOCK(next, order)) : fetch("/api/made?from=" + next + (order === "recent" ? "&sort=recent" : "")).then(function (r) { return r.json(); });
         ask.then(function (d) {
+          if (mine !== asked) return;                                            // the order was changed again meanwhile
           if (!d || d.status !== "ok") throw new Error("no list");
           total = d.total; next = d.next;
           (d.words || []).forEach(tile);
           say(); more.hidden = next == null;
-        }).catch(function () { status.textContent = "couldn't load the list right now."; });
+          if (refocus === true) { var b = document.getElementById("sort"); if (b) b.focus(); }     // keep the keyboard on the control just used
+        }).catch(function () { if (mine === asked) status.textContent = "couldn't load the list right now."; });
       }
-      more.onclick = load;
+      more.onclick = function () { load(); };
       load();
 
       if (window.MOTION) {

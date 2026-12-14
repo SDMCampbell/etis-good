@@ -6,7 +6,8 @@
 //                       POST ...?remake=1, with the owner's password in an x-remake-key header: draw a made word
 //                       again from scratch and replace what's stored. The password is the REMAKE_KEY secret, set
 //                       in the Cloudflare dashboard (never in this repository); without it nothing can be remade.
-//   /api/made           GET: the icons made so far, A to Z, a page at a time (for the "made already" page, /made)
+//   /api/made           GET: the icons made so far, a page at a time, A to Z or (&sort=recent) newest first (for
+//                       the "made already" page, /made)
 //
 // A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't
 // name a thing, and that answer is kept too, so a nonsense word is only ever asked about once. Each one is drawn once and kept in the MADE key-value store, so a link costs
@@ -163,9 +164,15 @@ async function same(a, b) {
 function visitor(req, day) { return hash((req.headers.get("cf-connecting-ip") || "local") + "|" + day); }
 
 // Every entry is written with a one-letter label (i: an icon, a: a pointer to one, r: a refused word), so the
-// "made already" list can tell them apart from the key list alone, without opening each one.
+// "made already" list can tell them apart from the key list alone, without opening each one. An icon's label also
+// carries when it was last made (t, in milliseconds), so the list can be put in that order the same way.
 const KIND = { ready: "i", alias: "a", refused: "r" };
-function put(env, word, value) { return env.MADE.put("w:" + word, JSON.stringify(value), { metadata: { k: KIND[value.status] || "r" } }); }
+const madeAt = (v) => (v.at && Date.parse(v.at)) || (/^\d{4}-\d\d-\d\d$/.test(v.made || "") && Date.parse(v.made + "T00:00:00Z")) || 0;
+function put(env, word, value) {
+  const metadata = { k: KIND[value.status] || "r" };
+  if (metadata.k === "i") metadata.t = madeAt(value);
+  return env.MADE.put("w:" + word, JSON.stringify(value), { metadata });
+}
 async function keep(env, word, value) { await put(env, word, value); return json(value); }
 
 // An icon drawn before the behaviour kit existed: have the small model choose its attack, idle and the rest, once,
@@ -206,37 +213,41 @@ async function point(env, word, value) {
   return json(value);
 }
 
-// /api/made?from=N: the icons made so far, A to Z, PAGE at a time. Only real icons are listed: no pointers (a plural
-// shows once, under the word its icon is kept as) and no refused words. The key list carries each entry's label,
-// so only the icons on the page being asked for are opened. Entries from before labels existed are opened to see
-// what they are and labelled then (a few per request).
+// /api/made?from=N: the icons made so far, PAGE at a time: A to Z, or with &sort=recent the most recently made
+// first. Only real icons are listed: no pointers (a plural shows once, under the word its icon is kept as) and no
+// refused words. The key list carries each entry's label and when it was last made, so only the icons on the page
+// being asked for are opened. Entries from before a label (or its time) existed are opened to find out, and
+// labelled then.
 const PAGE = 36;
 async function made(url, env) {
   if (!env.MADE) return json({ status: "error", message: "The maker has no storage yet." }, 503);
-  const from = Math.max(0, Math.floor(+url.searchParams.get("from") || 0));
-  const words = [];
-  let cursor, unlabelled = 0;
+  const from = Math.max(0, Math.floor(+url.searchParams.get("from") || 0)), recent = url.searchParams.get("sort") === "recent";
+  const words = [], opened = new Map();
+  let cursor, unlabelled = 0, untimed = 0;
   do {
     const page = await env.MADE.list({ prefix: "w:", cursor });
     for (const key of page.keys) {
-      const word = key.name.slice(2);
-      let kind = key.metadata && key.metadata.k;
-      if (!kind && unlabelled < 8) {
-        unlabelled++;
+      const word = key.name.slice(2), meta = key.metadata || {};
+      let kind = meta.k, t = meta.t;
+      // no label yet (always looked into, a few at a time), or an icon with no time yet (only when the order needs it)
+      if ((!kind && unlabelled < 8) || (recent && kind === "i" && t === undefined && untimed < 200)) {
+        if (kind) untimed++; else unlabelled++;
         const v = await env.MADE.get(key.name, "json");
-        if (v) { kind = KIND[v.status] || "r"; await put(env, word, v); }
+        if (v) { kind = KIND[v.status] || "r"; t = madeAt(v); opened.set(word, v); await put(env, word, v); }
       }
-      if (kind === "i") words.push(word);
+      if (kind === "i") words.push({ word, t: t || 0 });
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  const slice = words.slice(from, from + PAGE);
-  const got = await Promise.all(slice.map((w) => env.MADE.get("w:" + w, "json")));
+  if (recent) words.sort((a, b) => b.t - a.t || (a.word < b.word ? -1 : 1));       // (the key list is already A to Z)
+  const slice = words.slice(from, from + PAGE).map((w) => w.word);
+  const got = await Promise.all(slice.map((w) => opened.get(w) || env.MADE.get("w:" + w, "json")));
   const icons = [];
   got.forEach((v, i) => {
     if (v && v.status === "ready") icons.push({ word: slice[i], made: v.made, at: v.at, name: v.name, move: v.move, faces: v.faces, color: v.color, accent: v.accent, shapes: v.shapes });
   });
-  return json({ status: "ok", total: words.length, from, next: from + PAGE < words.length ? from + PAGE : null, words: icons });     // never cached: a remake shows at once
+  // never cached: a remake shows at once
+  return json({ status: "ok", sort: recent ? "recent" : "az", total: words.length, from, next: from + PAGE < words.length ? from + PAGE : null, words: icons });
 }
 const refusal = (why) => (["offensive", "brand", "person", "notword", "notnoun"].includes(why) ? why : "unclear");
 
