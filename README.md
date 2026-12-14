@@ -69,7 +69,7 @@ Things to know:
 
 - **Spotify ends the connection six months after the sign-in**, however much it is used. The chip then stops showing and `/listening` says to connect again.
 - **disconnect** on `/listening` (password needed) forgets the tokens and takes the chip off the site.
-- **Explicit tracks keep their name to themselves.** A track Spotify marks explicit shows as "something explicit", with no title, artist, cover or link. Set `LISTENING_EXPLICIT` to `"show"` in `wrangler.jsonc` to show them like any other.
+- **Explicit tracks show like any other.** That is `LISTENING_EXPLICIT: "show"` in `wrangler.jsonc`. Set it to `"veil"` and a track Spotify marks explicit shows as "something explicit", with no title, artist, cover or link.
 - Only music shows. Podcast episodes and ads count as nothing playing.
 - Nothing from Spotify is trusted: text is cut to length, links must be https addresses on Spotify's own hosts, and the page writes everything with `textContent` / `setAttribute`.
 - Only someone with the password can attach a Spotify account: the sign-in carries a one-time value that the Worker hands out only after checking the password, and the callback is ignored without it.

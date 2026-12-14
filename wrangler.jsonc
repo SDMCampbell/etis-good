@@ -22,8 +22,8 @@
     "VISITOR_NEW_WORDS_PER_HOUR": "5",
     "DAILY_NEW_WORDS": "40",
     // "sam is listening to" (worker/listening.js; needs the SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET secrets, set
-    // in the Cloudflare dashboard, and one sign-in at /listening). A track Spotify marks explicit shows as
-    // "something explicit" with no name; "show" shows those like any other.
-    "LISTENING_EXPLICIT": "veil"
+    // in the Cloudflare dashboard, and one sign-in at /listening). "show": a track Spotify marks explicit shows
+    // like any other. "veil": it shows as "something explicit", with no title, artist, cover or link.
+    "LISTENING_EXPLICIT": "show"
   }
 }
