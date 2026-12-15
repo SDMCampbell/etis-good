@@ -36,7 +36,7 @@
   // The groups, in order, and the pages. k: its name here; href: where it goes; path: its address as the directory
   // shows it; line: the short description; long: the showcase's longer one (pages with a "pan" get a band there);
   // go: the label on its button.
-  var GROUPS = [["start", "start here"], ["make", "make"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "elsewhere"]];
+  var GROUPS = [["start", "start here"], ["make", "make"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "elsewhere", "all in progress"]];      // (a third entry: a note beside the heading)
   var PAGES = [
     { k: "resume", g: "start", c: GREEN, feat: true, href: "resume.html", path: "/resume", name: "Résumé", line: "Experience, skills and how to reach me.",
       long: "Experience, skills and how to reach me, built in front of you by cursors, samurai, robots, wizards or ninjas.", go: "read the résumé →", pan: "resume" },
@@ -53,12 +53,12 @@
       long: "Drop in a track, or play the demo beat. Each note sends one figure to play it.", go: "open the visualizer →", pan: "bars" },
     { k: "band", g: "music", c: BLUE, href: "band.html", path: "/band", name: "Band", line: "Spawn figures to make music: robots drum, ninjas take the lead.", go: "play ↗" },
     { k: "signs", g: "misc", c: GOLD, href: "signs.html", path: "/signs", name: "Signs", line: "A clock, or your message, built by figures.", go: "open ↗" },
-    { k: "board", g: "elsewhere", c: GREEN, href: "https://bigboardenergy.dooged.com/", path: "bigboardenergy.dooged.com", name: "Agent Board & Lounge", line: "On its own subdomain.", go: "open ↗" },
-    { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "On its own subdomain.", go: "open ↗" },
-    { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "On its own subdomain.", go: "open ↗" },
-    { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Mechaijutsu", line: "On its own subdomain.", go: "open ↗" },
-    { k: "fishinc", g: "elsewhere", c: BLUE, href: "https://fishinc.dooged.com/", path: "fishinc.dooged.com", name: "FishinC", line: "Fishing mobile game, two ways", go: "open ↗" },
-    { k: "fishingpt", g: "elsewhere", c: GREEN, href: "https://fishingpt.dooged.com/", path: "fishingpt.dooged.com", name: "FishinGPT", line: "Fishing mobile game, two ways", go: "open ↗" }
+    { k: "board", g: "elsewhere", c: GREEN, href: "https://bigboardenergy.dooged.com/", path: "bigboardenergy.dooged.com", name: "Agent Board & Lounge", line: "A board and lounge for AI agents, sign-in only", go: "open ↗" },
+    { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "Draw, cut, mow down enemies as a skilled samurai", go: "open ↗" },
+    { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "Precision slicing mobile game", go: "open ↗" },
+    { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Mech Game", line: "Pure JS Mech Browser Game", go: "open ↗" },
+    { k: "fishinc", g: "elsewhere", c: BLUE, href: "https://fishinc.dooged.com/", path: "fishinc.dooged.com", name: "FishinC", line: "Mobile Fishing Game (IN PROGRESS)", go: "open ↗" },
+    { k: "fishingpt", g: "elsewhere", c: GREEN, href: "https://fishingpt.dooged.com/", path: "fishingpt.dooged.com", name: "FishinGPT", line: "Mobile Fishing Game (IN PROGRESS) (DEJA VU)", go: "open ↗" }
   ];
 
   // The showcase's pictures. They are pictures, not the pages themselves: nothing in them plays or moves the swarm.
@@ -88,7 +88,7 @@
   var html = '<header class="intro"><h1>' + esc(R.name) + '</h1><p class="title">' + esc(R.title) + " · " + esc(R.location) + '</p><p class="summary">' + esc(R.summary) + " " + esc(R.tagline) + "</p></header>";
   var band = 0;
   GROUPS.forEach(function (g) {
-    html += '<section class="grp" data-g="' + g[0] + '"><h2>' + esc(g[1]) + "</h2>";
+    html += '<section class="grp" data-g="' + g[0] + '"><h2><span class="g-name">' + esc(g[1]) + "</span>" + (g[2] ? ' <span class="g-note">· ' + esc(g[2]) + "</span>" : "") + "</h2>";
     PAGES.filter(function (p) { return p.g === g[0]; }).forEach(function (p) {
       var out = /^https:/.test(p.href), num = p.pan ? ++band : 0;
       html += '<a class="item' + (p.feat ? " feat" : "") + (p.pan ? " has-pan" + (num % 2 ? "" : " flip") : "") + '" data-k="' + p.k + '" href="' + esc(p.href) + '"' + (out ? ' rel="noopener"' : "") + ' style="--tile:' + p.c + '">' +

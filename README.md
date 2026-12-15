@@ -42,7 +42,7 @@ wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made 
 
 The front page (`/`, `index.html`) lists every page of the site, with the résumé first. The résumé itself is at `/resume` (`resume.html`); `/make/WORD` pages are the résumé too.
 
-**style**, at the top left, picks one of three layouts: **directory** (a listing, one row per page), **tiles** (a card per page, in its group) and **showcase** (a tall band with a picture for the résumé, make, amen, wars and the visualizer, and small cards for the rest). The choice is remembered on that device; a link can set it with `#style=NAME`. It opens in tiles.
+**style**, at the top left, picks one of three layouts: **directory** (a listing, one row per page), **tiles** (a card per page, in its group) and **showcase** (a tall band with a picture for the résumé, make, amen, wars and the visualizer, and small cards for the rest, the other apps last under their own heading). The choice is remembered on that device; a link can set it with `#style=NAME`. It opens in tiles.
 
 All three are the same elements. `assets/home.js` writes each page as one `<a class="item">` holding every part any layout needs, and the stylesheet in `index.html` decides which parts show and where, from `html[data-style]`. Changing the layout therefore changes no content: every piece that is on screen before or after the change is held where it was, a free figure flies to its corner, and the two travel to its new place together. Pieces the swarm hasn't built yet aren't carried; they are built where they now belong when the visitor scrolls to them. With animation off, the layout just changes.
 
@@ -226,7 +226,7 @@ A sign written by the swarm (`signs.html`; `/other` was once its address, and an
 
 ## Other (`/other`)
 
-`other.html`, in the page menu as "other": tiles linking to applications that live on their own subdomains. Each tile is one `<a class="o-tile">` block in the page (link, colour, a small original line drawing, name, address), so adding an application is copying a block. To start: Agent Board & Lounge (`bigboardenergy.dooged.com`), Mobile Samurai (`iai.dooged.com`) and Mechaijutsu (`mjs.dooged.com`). No swarm on this page.
+`other.html`, in the page menu as "other": tiles linking to applications that live on their own subdomains. Each tile is one `<a class="o-tile">` block in the page (link, colour, a small original line drawing, name, a one-line description, address), so adding an application is copying a block. Now: Agent Board & Lounge (`bigboardenergy.dooged.com`), Mobile Samurai (`iai.dooged.com`), Mobile Slice (`slicedup.dooged.com`), Mech Game (`mjs.dooged.com`), FishinC (`fishinc.dooged.com`) and FishinGPT (`fishingpt.dooged.com`). The home page lists the same apps in its "elsewhere" group (`PAGES` in `assets/home.js`), headed "elsewhere · all in progress" (the note is the group's third entry in `GROUPS`), so change both. The Other page's own line says they are all in progress too. No swarm on this page.
 
 ## Bug Hunt (`/tower`)
 

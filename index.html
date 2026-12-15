@@ -45,7 +45,8 @@
     /* ---- directory: a listing, one row per page ---- */
     [data-style="directory"] .grp { margin: 0 0 34px; }
     [data-style="directory"] .grp h2 { margin: 0 0 8px; }
-    [data-style="directory"] .grp h2::after { content: "/"; }
+    [data-style="directory"] .grp h2 .g-name::after { content: "/"; }
+    .g-note { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--dim); }                  /* "· all in progress" beside "elsewhere" */
     [data-style="directory"] .item { display: grid; grid-template-columns: 250px minmax(0, 1fr) auto; gap: 16px; padding: 12px 18px; border-top: 1px solid rgb(57 255 122 / .18); }
     [data-style="directory"] :is(.i-icon, .i-long, .i-pan, .i-num) { display: none; }
     [data-style="directory"] .i-body { display: contents; }
@@ -84,6 +85,9 @@
     [data-style="showcase"] .home > header .title { font-size: 20px; }
     [data-style="showcase"] .grp { display: contents; }
     [data-style="showcase"] .grp h2, [data-style="showcase"] :is(.i-path, .i-icon) { display: none; }
+    /* the other apps get their heading (and its note) back, as a row of their own after the small cards */
+    [data-style="showcase"] .grp[data-g="elsewhere"] h2 { display: block; order: 3; flex: 0 0 100%; margin: 40px 0 0; }
+    [data-style="showcase"] .grp[data-g="elsewhere"] .item { order: 3; }
     [data-style="showcase"] .item.has-pan { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 40px; padding: 56px 0; border-top: 1px solid rgb(57 255 122 / .14); }
     [data-style="showcase"] .item.flip { flex-direction: row-reverse; }
     [data-style="showcase"] .has-pan .i-body { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -99,7 +103,7 @@
     [data-style="showcase"] .item:not(.has-pan) :is(.i-name, .i-line) { display: block; }
     [data-style="showcase"] .item:not(.has-pan) .i-line { color: var(--dim); font-size: 13px; }
     [data-style="showcase"] .item:not(.has-pan) .i-go { display: none; }
-    [data-style="showcase"] .home > footer { order: 3; flex: 0 0 100%; }
+    [data-style="showcase"] .home > footer { order: 4; flex: 0 0 100%; }
     /* the showcase's pictures */
     .i-pan > span { display: block; }
     .p-job b { color: var(--hi); }
