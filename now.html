@@ -44,14 +44,21 @@
     .n-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; margin-top: 6px; }
     .n-bar { flex: 1 1 auto; height: 4px; background: rgb(57 255 122 / .14); border-radius: 2px; overflow: hidden; }
     .n-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); }
+    .n-prog.is-waiting { visibility: hidden; }                       /* until the rest of the page is built */
+    .n-prog.is-drawing .n-time { visibility: hidden; }               /* while a figure draws the line out */
     .n-time { margin: 0; flex: none; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 11ch; text-align: right; }
     .n-player { max-width: 980px; margin: -56px auto 0; padding: 0 24px 96px; position: relative; z-index: 1; }
     .n-player[hidden] { display: none; }
     .n-player iframe { display: block; min-width: 280px; border-radius: 12px; }
+    /* the way back to the home page, top left (where the home page has its style switch) */
+    .n-home { position: fixed; top: 12px; left: 16px; z-index: 10; display: inline-flex; align-items: center; min-height: 32px; padding: 0 2px; font-size: 13px; color: var(--link); }
+    .n-home:hover, .n-home:focus-visible { color: var(--hi); }
+    @media (max-width: 1040px) { .n-home { top: 44px; } }
+    @media (max-width: 700px) { .n-home { position: absolute; top: 106px; left: 12px; } }
     #npNote { margin: 10px 0 0; color: var(--dim); font-size: 13px; }
     #npNote:empty { display: none; }
     @media (max-width: 760px) { .now { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 24px; } .n-prog { margin-top: 0; width: 100%; } }
-    @media (max-width: 700px) { .content.now-page { padding-top: 110px; } .n-player { padding: 0 16px 72px; } }
+    @media (max-width: 700px) { .content.now-page { padding-top: 150px; } .n-player { padding: 0 16px 72px; } }
   </style>
   <!-- Motion: devices set to reduce motion get a full-screen notice first, and nothing else, until the visitor picks:
        play the animation anyway (remembered as motion=on) or see the page without it (remembered as motion=off).
@@ -69,6 +76,7 @@
     <p id="motionMsg"><span class="gate-only">This page is animated, and </span><span class="gate-off">animation is off because </span>your device is set to reduce motion<span class="gate-only">.</span></p>
     <p class="motion-choices"><button type="button" id="motionOn">play it anyway</button><span class="gate-only"> <button type="button" id="motionOff">show it without animation</button></span></p>
   </div>
+  <a class="n-home" href="./">← home</a>
   <nav class="modes" aria-label="Display mode">mode: <button type="button" data-mode="normal">normal</button> <button type="button" data-mode="samurai">samurai</button> <button type="button" data-mode="robot">robot</button> <button type="button" data-mode="wizard">wizard</button> <button type="button" data-mode="ninja">ninja</button> <button type="button" id="makeBtn" aria-haspopup="dialog" title="Make the swarm out of any one word">make</button>
     <label class="swarm-size" title="How many in the swarm (1-30): click to type a number, or use the arrow keys">swarm: <input type="number" id="swarmSize" min="1" max="30" step="1" inputmode="numeric" aria-label="Swarm size, 1 to 30"></label>
     <label class="type-all"><input type="checkbox" id="typeAll"> type</label>

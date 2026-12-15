@@ -5,8 +5,8 @@
 //   targets    which elements the swarm builds (a selector; the library's own list if not given)
 //   logo       the word on the intro badge (the résumé's handle if not given)
 //   onLaunch   called with the swarm each time one is started
-//   idle       where a free figure should go: idle(agent, now) gives {x, y, ms, wait}; if it gives nothing, the
-//              mode's own idle behaviour is used
+//   idle       where a free figure should go: idle(agent, now, modeIdle) gives {x, y, ms, wait}; if it gives
+//              nothing, the mode's own idle behaviour (modeIdle, which it may also call itself) is used
 // and one the page can call: SWARM_PAGE.relaunch() clears the page and has the swarm build it again (for a page
 // whose content has changed).
 var PAGE = window.SWARM_PAGE || {};
@@ -134,7 +134,7 @@ if (!window.MOTION) {
   };
   try { size = Math.min(30, +localStorage.getItem("swarmSize") || size); } catch (e) {}
   var sizeBox = document.getElementById("swarmSize");
-  function pageIdle(base) { return PAGE.idle ? function (a, now) { return PAGE.idle(a, now) || base(a, now); } : base; }
+  function pageIdle(base) { return PAGE.idle ? function (a, now) { return PAGE.idle(a, now, base) || base(a, now); } : base; }
   PAGE.relaunch = function () { launch(false); };
   function launch(first) {
     slots = new Map();
