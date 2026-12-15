@@ -13,7 +13,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   var GREEN = "#39FF7A", RED = "#FF5C70", BLUE = "#6FD6FF", GOLD = "#F5D547";
-  // Small original line drawings, 48 x 48, drawn in each page's colour (the last three are the Other page's).
+  // Small original line drawings, 48 x 48, drawn in each page's colour (the last four are the Other page's).
   var ICON = {
     resume: '<rect x="10" y="6" width="28" height="36" rx="2"/><path d="M16 15h16M16 22h16M16 29h10"/>',
     make: '<path d="M8 36h32M14 30V14h8a5 5 0 0 1 0 10h-8M30 12v6M27 15h6M36 22v4M34 24h4"/>',
@@ -26,7 +26,8 @@
     band: '<circle cx="12" cy="16" r="4"/><path d="M12 20v12M6 40l6-8 6 8"/><circle cx="36" cy="16" r="4"/><path d="M36 20v12M30 40l6-8 6 8"/><circle cx="24" cy="10" r="4"/><path d="M24 14v14M18 38l6-10 6 10"/>',
     signs: '<rect x="5" y="12" width="38" height="24" rx="2"/><path d="M12 19v10M12 19h5v10M23 19v10M29 19h6M32 19v10" stroke-dasharray="1 4"/>',
     board: '<rect x="4" y="8" width="40" height="32" rx="3"/><rect class="solid" x="9" y="14" width="8" height="5" rx="1"/><rect x="9" y="23" width="8" height="9" rx="1"/><rect x="20" y="14" width="8" height="9" rx="1"/><rect class="solid" x="20" y="27" width="8" height="5" rx="1"/><rect x="31" y="14" width="8" height="5" rx="1"/>',
-    iai: '<path d="M6 42 L14 34" stroke-width="3.4"/><path d="M10.5 30.5 L17.5 37.5" stroke-width="2.6"/><path d="M15 33 Q30 24 43 5 Q33 21 17.5 35.5"/><path d="M9 17 Q20 6 34 9" stroke-dasharray="1 5" opacity=".7"/>',
+    iai: '<path d="M14 27 C14 17 18.5 12 24 12 C29.5 12 34 17 34 27"/><path d="M19.5 14.5 Q18 20 18.5 27 M28.5 14.5 Q30 20 29.5 27" opacity=".6"/><path d="M24 15 Q16 12 12 3 M24 15 Q32 12 36 3"/><circle class="solid" cx="24" cy="15.5" r="2.3"/><path d="M9 27 H39"/><path d="M14 27 Q9 26 7 21 M34 27 Q39 26 41 21"/><path d="M11 27 Q8.5 32 6 38 M37 27 Q39.5 32 42 38"/><path d="M8.5 32.5 Q24 36 39.5 32.5 M6 38 Q24 42.5 42 38"/>',
+    slice: '<path d="M6 42 L14 34" stroke-width="3.4"/><path d="M10.5 30.5 L17.5 37.5" stroke-width="2.6"/><path d="M15 33 Q30 24 43 5 Q33 21 17.5 35.5"/><path d="M9 17 Q20 6 34 9" stroke-dasharray="1 5" opacity=".7"/>',
     mjs: '<path d="M12 18 L18 10 H30 L36 18 V32 L30 40 H18 L12 32 Z"/><path class="solid" d="M16 21 H32 L29 27 H19 Z"/><path d="M24 10 V4 M12 22 H8 V29 H12 M36 22 H40 V29 H36 M21 34 H27"/>'
   };
 
@@ -52,6 +53,7 @@
     { k: "signs", g: "misc", c: GOLD, href: "signs.html", path: "/signs", name: "Signs", line: "A clock, or your message, built by figures.", go: "open ↗" },
     { k: "board", g: "elsewhere", c: GREEN, href: "https://bigboardenergy.dooged.com/", path: "bigboardenergy.dooged.com", name: "Agent Board & Lounge", line: "On its own subdomain.", go: "open ↗" },
     { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "On its own subdomain.", go: "open ↗" },
+    { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "On its own subdomain.", go: "open ↗" },
     { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Mechaijutsu", line: "On its own subdomain.", go: "open ↗" }
   ];
 
