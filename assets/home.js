@@ -29,7 +29,6 @@
     iai: '<path d="M14 27 C14 17 18.5 12 24 12 C29.5 12 34 17 34 27"/><path d="M19.5 14.5 Q18 20 18.5 27 M28.5 14.5 Q30 20 29.5 27" opacity=".6"/><path d="M24 15 Q16 12 12 3 M24 15 Q32 12 36 3"/><circle class="solid" cx="24" cy="15.5" r="2.3"/><path d="M9 27 H39"/><path d="M14 27 Q9 26 7 21 M34 27 Q39 26 41 21"/><path d="M11 27 Q8.5 32 6 38 M37 27 Q39.5 32 42 38"/><path d="M8.5 32.5 Q24 36 39.5 32.5 M6 38 Q24 42.5 42 38"/>',
     slice: '<path d="M6 42 L14 34" stroke-width="3.4"/><path d="M10.5 30.5 L17.5 37.5" stroke-width="2.6"/><path d="M15 33 Q30 24 43 5 Q33 21 17.5 35.5"/><path d="M9 17 Q20 6 34 9" stroke-dasharray="1 5" opacity=".7"/>',
     mjs: '<path d="M12 18 L18 10 H30 L36 18 V32 L30 40 H18 L12 32 Z"/><path class="solid" d="M16 21 H32 L29 27 H19 Z"/><path d="M24 10 V4 M12 22 H8 V29 H12 M36 22 H40 V29 H36 M21 34 H27"/>',
-    fishinc: '<path d="M5 43 L10.5 37.5" stroke-width="3.4"/><path d="M10.5 37.5 L37 6"/><circle cx="13.5" cy="39.5" r="3.2"/><path d="M13.5 39.5 L16.5 41.5"/><path d="M37 6 Q41 15 40 27"/><circle class="solid" cx="40" cy="29" r="2.3"/><path d="M40 31.5 V37 Q40 40.5 37 40 Q35.5 39.5 36 38"/><path d="M28 33 Q32 31 36 33 M44 33 Q46 32 47 33" stroke-dasharray="1 4" opacity=".7"/>',
     fishingpt: '<path d="M5 43 L10.5 37.5" stroke-width="3.4"/><path d="M10.5 37.5 L37 6"/><circle cx="13.5" cy="39.5" r="3.2"/><path d="M13.5 39.5 L16.5 41.5"/><path d="M37 6 Q41 15 40 27"/><circle class="solid" cx="40" cy="29" r="2.3"/><path d="M40 31.5 V37 Q40 40.5 37 40 Q35.5 39.5 36 38"/><path d="M28 33 Q32 31 36 33 M44 33 Q46 32 47 33" stroke-dasharray="1 4" opacity=".7"/>'
   };
 
@@ -57,8 +56,7 @@
     { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "Draw, cut, mow down enemies as a skilled samurai", go: "open ↗" },
     { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "Precision slicing mobile game", go: "open ↗" },
     { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Mech Game", line: "Pure JS Mech Browser Game", go: "open ↗" },
-    { k: "fishinc", g: "elsewhere", c: BLUE, href: "https://fishinc.dooged.com/", path: "fishinc.dooged.com", name: "FishinC", line: "Mobile Fishing Game (IN PROGRESS)", go: "open ↗" },
-    { k: "fishingpt", g: "elsewhere", c: GREEN, href: "https://fishingpt.dooged.com/", path: "fishingpt.dooged.com", name: "FishinGPT", line: "Mobile Fishing Game (IN PROGRESS) (DEJA VU)", go: "open ↗" }
+    { k: "fishingpt", g: "elsewhere", c: GREEN, href: "https://fishingpt.dooged.com/", path: "fishingpt.dooged.com", name: "Fishin", line: "Mobile Fishing Game (IN PROGRESS) (DEJA VU)", go: "open ↗" }
   ];
 
   // The showcase's pictures. They are pictures, not the pages themselves: nothing in them plays or moves the swarm.
