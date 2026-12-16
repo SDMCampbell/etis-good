@@ -56,7 +56,7 @@
     { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "Draw, cut, mow down enemies as a skilled samurai", go: "open ↗" },
     { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "Precision slicing mobile game", go: "open ↗" },
     { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Mech Game", line: "Pure JS Mech Browser Game", go: "open ↗" },
-    { k: "fishingpt", g: "elsewhere", c: GREEN, href: "https://fishingpt.dooged.com/", path: "fishingpt.dooged.com", name: "Fishin", line: "Mobile Fishing Game (IN PROGRESS) (DEJA VU)", go: "open ↗" }
+    { k: "fishingpt", g: "elsewhere", c: GREEN, href: "https://fishingpt.dooged.com/", path: "fishingpt.dooged.com", name: "Fishin", line: "Mobile Fishing Game (IN PROGRESS)", go: "open ↗" }
   ];
 
   // The showcase's pictures. They are pictures, not the pages themselves: nothing in them plays or moves the swarm.
