@@ -9,11 +9,11 @@ window.RESUME = {
   name: "Samuel Campbell",
   handle: "doog",
   title: "Full Stack Web Developer",
-  location: "Lexington, SC",
+  location: "Columbia, SC",
   email: "SamuelDCampbell@gmail.com",
   summary:
     "I am a user-focused software and web engineer who loves creating real-world, high-quality products.",
-  tagline: "I love climbing learning curves, especially for new languages and technologies.",
+  tagline: "I love climbing learning curves, especially for new languages and technologies. Right now that curve is AI, and this site is my logbook for the climb.",
 
   skills: {
     "Languages": ["PHP", "JavaScript", "C++", ".NET", "C", "C#", "Java", "Python", "COBOL", "SQL"],
