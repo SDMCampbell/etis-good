@@ -9,7 +9,7 @@
 //   /api/made           GET: the icons made so far, a page at a time, A to Z or (&sort=recent) newest first (for
 //                       the "made already" page, /made)
 //   /api/listening      what is playing on the owner's Spotify right now, for the "sam is listening to" line on
-//                       the résumé page; and /api/listening/connect, /callback and /disconnect, which attach the
+//                       the résumé page; /api/listening/recent, the songs before it, for /now; and /api/listening/connect, /callback and /disconnect, which attach the
 //                       Spotify account (owner only, same password as remake). All of it is in worker/listening.js.
 //
 // A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't

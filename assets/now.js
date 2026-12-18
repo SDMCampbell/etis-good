@@ -10,6 +10,9 @@
 //   - the progress line comes last: once the cover and the words are up, one figure draws it out to where the
 //     track is, the times appear, and that figure stays on, walking the line to keep up with the track.
 //   - while the visitor moves the pointer about the page, the figures react to it as they do on the home page.
+//   - under it, "previous songs": the songs Sam played before this one, newest first, from Spotify's own list
+//     (/api/listening/recent), each a link to the song on Spotify. The swarm builds each row's words; its cover
+//     appears, whole, when they are up. Asked for when the page opens and again whenever the track changes.
 //   - when the track changes (or stops, or starts) the page is written again and the swarm builds it again.
 //   - "play it here" loads Spotify's embedded player below, on demand. While the visitor's player plays, the
 //     figures march round the cover's frame quickly and bob; paused, they stop where they stand; when the visitor jumps
@@ -23,6 +26,7 @@
 (function () {
   var content = document.getElementById("content"), slot = document.getElementById("npPlayer");
   var moves = window.MOTION !== false;
+  var prev = null;                                             // the previous songs, newest first (null: none to show)
   var state = null, key = "", gen = 0, intro = null, started = false, timer = 0, last = 0, stopped = false;
   var ring = new Map();                                        // each figure's place in the circle
   var embed = { ctl: null, loading: false, url: null, playing: false, pos: 0, at: 0 }, scatterUntil = 0;
@@ -36,12 +40,15 @@
   /* ---------------- writing the page ---------------- */
   var BRICKS = 24;
   function write(d) {
-    content.textContent = "";
+    [].slice.call(content.childNodes).forEach(function (n) { if (n !== slot) content.removeChild(n); });     // (Spotify's player stays put)
+    var top = document.createDocumentFragment();
     if (!d || d.status !== "playing") {
-      content.appendChild(el("p", "n-label", "now playing"));
-      content.appendChild(el("h1", "n-title", "nothing, right now"));
-      content.appendChild(el("p", "n-by", "sam isn't listening to anything at the moment. this page fills in when he is."));
+      top.appendChild(el("p", "n-label", "now playing"));
+      top.appendChild(el("h1", "n-title", "nothing, right now"));
+      top.appendChild(el("p", "n-by", "sam isn't listening to anything at the moment. this page fills in when he is."));
+      content.insertBefore(top, slot);
       slot.hidden = !embed.ctl;
+      writePrev(d, true);
       return;
     }
     var by = (Array.isArray(d.artists) ? d.artists.map(String) : []).join(", "), url = d.veiled ? null : https(d.url), pic = d.veiled ? null : https(d.cover || d.art);
@@ -81,8 +88,57 @@
     bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "How far through the track Sam is"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
     bar.appendChild(fill); prog.appendChild(bar); prog.appendChild(el("p", "n-time", ""));
     box.appendChild(frame); box.appendChild(meta); box.appendChild(prog);
-    content.appendChild(box);
+    content.insertBefore(box, slot);
+    writePrev(d, false);
     progress(d);
+  }
+
+  // "previous songs", after the player. Spotify's logo goes under the list when nothing is playing (there is none
+  // above it then), as Spotify asks wherever its content is shown.
+  function ago(t) {
+    if (typeof t !== "number" || !(t > 0) || t > Date.now() + 3600000) return "";
+    var m = Math.floor((Date.now() - t) / 60000);
+    if (!(m >= 1)) return "just now";
+    if (m < 60) return m + " min ago";
+    var h = Math.floor(m / 60); if (h < 24) return h + (h === 1 ? " hour ago" : " hours ago");
+    var dd = Math.floor(h / 24); return dd === 1 ? "yesterday" : dd + " days ago";
+  }
+  function writePrev(d, logo) {
+    var list = (prev || []).filter(function (t, i) {           // the song playing now isn't one of the previous ones
+      if (!t || (!t.veiled && (typeof t.name !== "string" || !t.name))) return false;
+      return !(i === 0 && d && d.status === "playing" && !d.veiled && !t.veiled && t.url && t.url === d.url);
+    }).slice(0, 10);
+    if (!list.length) return;
+    var sec = el("section", "n-prev"), ol = el("ol", "n-prev-list"); sec.setAttribute("aria-labelledby", "nPrevH");
+    var h = el("h2", "n-prev-h", "previous songs"); h.id = "nPrevH"; sec.appendChild(h);
+    list.forEach(function (t) {
+      var li = el("li"), url = t.veiled ? null : https(t.url), pic = t.veiled ? null : https(t.art || t.cover), row;
+      if (url) { row = el("a", "n-prev-item"); row.href = url; row.target = "_blank"; row.rel = "noopener noreferrer"; }
+      else row = el("div", "n-prev-item");
+      var c;
+      if (pic) { c = el("img", "n-prev-cover"); c.alt = ""; c.width = 48; c.height = 48; c.loading = "lazy"; c.referrerPolicy = "no-referrer"; c.src = pic; }
+      else { c = el("span", "n-prev-cover n-prev-none", "♪"); c.setAttribute("aria-hidden", "true"); }
+      var txt = el("span", "n-prev-text"), by = t.veiled ? "" : (Array.isArray(t.artists) ? t.artists.filter(function (a) { return typeof a === "string" && a; }) : []).join(", ");
+      var when = ago(t.at);
+      txt.appendChild(el("p", "n-prev-name", t.veiled ? "something explicit" : t.name));
+      txt.appendChild(el("p", "n-prev-by", by && when ? by + " · " + when : by || when || " "));
+      row.appendChild(c); row.appendChild(txt); li.appendChild(row); ol.appendChild(li);
+    });
+    sec.appendChild(ol);
+    if (logo) {
+      var attr = el("div", "n-attr"), img = el("img", "n-logo"); img.alt = "Spotify"; img.width = 110; img.height = 30;
+      img.onerror = function () { attr.remove(); }; img.src = "assets/spotify-full-logo-white.svg"; attr.appendChild(img); sec.appendChild(attr);
+    }
+    content.appendChild(sec);
+  }
+  // Take a new list from the Worker. If the song that just ended isn't on it yet (Spotify can take a little while
+  // to add it), it goes at the top, as played just now.
+  function takePrev(r, before) {
+    if (!r || r.status !== "ok" || !Array.isArray(r.tracks)) { if (r && r.status !== "ok") prev = null; return; }
+    var list = r.tracks.slice();
+    if (before && before.status === "playing" && !before.veiled && before.url && !(list[0] && list[0].url === before.url))
+      list.unshift({ name: before.name, artists: before.artists, album: before.album, art: before.art, cover: before.cover, url: before.url, at: Date.now() });
+    prev = list;
   }
 
   // the progress line and its times: set to where the track is, then left to run in one CSS transition
@@ -156,7 +212,7 @@
     var t0 = performance.now();
     (function ready() {                                       // wait for the rest of the page (15 seconds at most)
       if (g !== gen) return;
-      if (content.querySelector("[data-swarm-intro-pending]") && performance.now() - t0 < 15000) { setTimeout(ready, 150); return; }
+      if (content.querySelector(".now [data-swarm-intro-pending]") && performance.now() - t0 < 15000) { setTimeout(ready, 150); return; }   // (not "previous songs": that may be off screen)
       if (!intro || !intro.act || !state || !state.duration) { reveal(); return; }
       var mine = intro, tries = 0;
       (function hire() {
@@ -307,7 +363,7 @@
     } else if (state.status === "playing") progress(state);
   }
   window.SWARM_PAGE = {
-    targets: "h1, p:not(.n-time)", logo: "doog", idle: idle,                                // (the times come with the line, last)
+    targets: "h1, h2, p:not(.n-time)", logo: "doog", idle: idle,                                // (the times come with the line, last)
     onLaunch: function (i) { intro = i; var g = gen; if (content.querySelector(".n-brick.is-out")) assemble(g); else { showCover(); drawBar(g); } }
   };
   function start() {                                            // the swarm set-up, once there is a page for it to build
@@ -317,6 +373,18 @@
   }
 
   function again(ms) { clearTimeout(timer); if (!stopped) timer = setTimeout(ask, ms); }
+  function getPrev() {
+    return (window.LISTENING_MOCK ? Promise.resolve(window.LISTENING_RECENT_MOCK ? window.LISTENING_RECENT_MOCK() : null)
+      : fetch("/api/listening/recent", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })).catch(function () { return null; });
+  }
+  function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(res, ms); })]); }   // (undefined if too slow)
+  var firstPrev = getPrev(), tookFirst = false;
+  firstPrev.then(function late(r) {                           // a list slower than the page: shown without the swarm
+    if (tookFirst) return;
+    if (!started) { setTimeout(function () { late(r); }, 200); return; }
+    tookFirst = true; takePrev(r, null);
+    if (!content.querySelector(".n-prev")) writePrev(state, !state || state.status !== "playing");
+  });
   function ask() {
     clearTimeout(timer);
     if (document.hidden && started) return;
@@ -324,7 +392,19 @@
     var got = window.LISTENING_MOCK ? Promise.resolve(window.LISTENING_MOCK()) : fetch("/api/listening", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; });
     var late = setTimeout(function () { if (!started) show(null); }, 2500);                 // a slow answer doesn't hold the page up
     got.then(function (d) {
-      clearTimeout(late); show(d);
+      clearTimeout(late);
+      var before = state, changing = started && keyOf(d) !== key;
+      // the list before the page is written: on the first load (a second at most), and when the track changes
+      // (after a moment, so Spotify has added the song that just ended; five seconds at most)
+      var wait = !started ? within(firstPrev, 1000) : changing ? within(new Promise(function (r) { setTimeout(r, 2500); }).then(getPrev), 5000) : null;
+      return Promise.resolve(wait).then(function (r) {
+        if (!started && r !== undefined) tookFirst = true;
+        if (r !== undefined && (changing || !started)) takePrev(r, changing ? before : null);
+        else if (changing) takePrev({ status: "ok", tracks: prev || [] }, before);
+        return d;
+      });
+    }).then(function (d) {
+      show(d);
       if (d && d.status === "off") { stopped = true; return; }
       if (d && d.status === "playing") again(d.duration ? Math.max(5000, Math.min(30000, d.duration - d.progress + 2000)) : 30000);
       else again(d ? 60000 : 120000);

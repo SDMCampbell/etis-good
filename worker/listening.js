@@ -4,6 +4,10 @@
 //                               or {status: "playing", veiled: true, ...} for a track Spotify marks explicit
 //                               or {status: "idle"}  nothing playing, paused, a podcast or an ad
 //                               or {status: "off"}   Spotify isn't connected (why: unset, none or expired)
+//   /api/listening/recent       GET: {status: "ok", tracks: [{name, artists, album, art, url, at}, ...]}, the songs
+//                               played before this one, newest first (Spotify's own "recently played" list, so it
+//                               includes songs played while nobody was on the site), or {status: "scope"} when the
+//                               connection was made before this permission was asked for (connect again), or "off"
 //   /api/listening/connect      POST with the owner's password in an x-remake-key header (the same REMAKE_KEY
 //                               secret as "remake"): answers with the address of Spotify's own sign-in page
 //   /api/listening/callback     where Spotify sends the owner back afterwards: the code it brings is traded for
@@ -20,23 +24,29 @@
 // Spotify's answer for up to 30 seconds (per Cloudflare location), so Spotify is asked at most about twice a
 // minute from each, however many people are looking. If Spotify is slow, down or says no, the answer is "idle".
 //
-// Only the one permission is asked for (user-read-currently-playing): this can read what is playing and nothing
-// else, and can't control playback. Nothing from Spotify reaches the page unchecked: text is cut to length and
+// Two permissions are asked for: user-read-currently-playing (what is playing) and user-read-recently-played (the
+// last songs played, for "previous songs" on /now). Nothing else: this can't see playlists or control playback. Nothing from Spotify reaches the page unchecked: text is cut to length and
 // links must be https addresses on Spotify's own hosts (and the page writes them with textContent/setAttribute).
 
 const ACCOUNTS = "https://accounts.spotify.com", API = "https://api.spotify.com";
-const SCOPE = "user-read-currently-playing";
+const SCOPE = "user-read-currently-playing user-read-recently-played";
+const RECENT = 12, RECENT_HOLD = 60000;   // how many previous songs, and how long that list is reused
 const HOLD = 30000;                     // how long an answer is reused, in ms
 
 // this isolate's memory: the last answer and the access token in use (both also survive without it)
 let memo = null;                        // {until, at, body}
 let access = null;                      // {token, until}
+let recentMemo = null;                  // {until, body}: the "previous songs" list
 
 export async function listening(req, env, url, h) {
   const path = url.pathname.replace(/\/$/, "");
   if (path === "/api/listening") {
     if (req.method !== "GET" && req.method !== "HEAD") return h.json({ status: "bad" }, 405);
     return h.json(await now(env));
+  }
+  if (path === "/api/listening/recent") {
+    if (req.method !== "GET" && req.method !== "HEAD") return h.json({ status: "bad" }, 405);
+    return h.json(await recent(env));
   }
   if (path === "/api/listening/callback") return callback(env, url);
   if (path === "/api/listening/connect" || path === "/api/listening/disconnect") {
@@ -76,24 +86,34 @@ async function ask(env) {
   const auth = await env.MADE.get("s:auth", "json");
   if (!auth || !auth.refresh) return { body: { status: "off", why: (await env.MADE.get("s:gone")) ? "expired" : "none" }, hold: 60000 };
 
-  let token = await bearer(env, auth);
-  if (!token) return { body: { status: "off", why: "expired" }, hold: 60000 };
-  let res = await fetch(api(env) + "/v1/me/player/currently-playing", { headers: { authorization: "Bearer " + token } });
-  if (res.status === 401) {                                  // the access token ran out early: get another, once
-    access = null; await env.MADE.delete("s:access");
-    token = await bearer(env, auth);
-    if (!token) return { body: { status: "off", why: "expired" }, hold: 60000 };
-    res = await fetch(api(env) + "/v1/me/player/currently-playing", { headers: { authorization: "Bearer " + token } });
-  }
+  const res = await spotify(env, auth, "/v1/me/player/currently-playing");
+  if (!res) return { body: { status: "off", why: "expired" }, hold: 60000 };
   if (res.status === 429) {                                  // asked too often: wait as long as Spotify says (5 minutes at most)
     const wait = Math.min(300, Math.max(30, +res.headers.get("retry-after") || 30));
     return { body: { status: "idle" }, hold: wait * 1000 };
   }
   if (res.status !== 200) return { body: { status: "idle" } };        // 204: nothing is playing. Anything else: say nothing.
   const body = shape(await res.json(), env);
+  // a new track: the one before it has just joined "previous songs", so that list is asked for afresh
+  if (memo && memo.body && memo.body.status === "playing" && (body.status !== "playing" || body.url !== memo.body.url || body.name !== memo.body.name)) recentMemo = null;
   // ask again as soon as the track is over, if that's sooner than the usual hold
   const hold = body.status === "playing" && body.duration ? Math.max(5000, Math.min(HOLD, body.duration - body.progress + 1500)) : HOLD;
   return { body, hold };
+}
+
+// GET a Web API address with a working access token (a new one, once, if Spotify says the one in use ran out).
+// null when the connection is over.
+async function spotify(env, auth, path) {
+  let token = await bearer(env, auth);
+  if (!token) return null;
+  let res = await fetch(api(env) + path, { headers: { authorization: "Bearer " + token } });
+  if (res.status === 401) {                                  // the access token ran out early: get another, once
+    access = null; await env.MADE.delete("s:access");
+    token = await bearer(env, auth);
+    if (!token) return null;
+    res = await fetch(api(env) + path, { headers: { authorization: "Bearer " + token } });
+  }
+  return res;
 }
 
 // Spotify's answer, cut down to what the page shows. Only music counts: a podcast episode, an ad or a pause is "idle".
@@ -103,7 +123,11 @@ function shape(d, env) {
   const duration = Math.max(0, Math.floor(+t.duration_ms || 0)), progress = Math.min(duration, Math.max(0, Math.floor(+d.progress_ms || 0)));
   // A track Spotify marks explicit keeps its name to itself (this is a résumé), unless LISTENING_EXPLICIT is "show".
   if (t.explicit && String(env.LISTENING_EXPLICIT || "").toLowerCase() !== "show") return { status: "playing", veiled: true, progress, duration };
-  const text = (s, n) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
+  return { status: "playing", ...track(t), progress, duration };
+}
+const text = (s, n) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
+// one track's name, artists, album, covers and link, checked
+function track(t) {
   const artists = (Array.isArray(t.artists) ? t.artists : []).map((a) => text(a && a.name, 80)).filter(Boolean).slice(0, 4);
   const album = t.album || {};
   // the cover: the smallest one that is still sharp at the size it's shown (40px, doubled for sharp screens)
@@ -112,11 +136,48 @@ function shape(d, env) {
   const cover = covers.find((i) => (+i.width || 0) >= 80) || covers[covers.length - 1];
   const link = t.external_urls && t.external_urls.spotify;
   return {
-    status: "playing", name: text(t.name, 160), artists, album: text(album.name, 160),
+    name: text(t.name, 160), artists, album: text(album.name, 160),
     art: cover ? cover.url : null, cover: covers.length ? covers[covers.length - 1].url : null,      // (cover: the largest, for /now)
-    url: spotifyHost(link, /^open\.spotify\.com$/) ? link : null,
-    progress, duration
+    url: spotifyHost(link, /^open\.spotify\.com$/) ? link : null
   };
+}
+
+/* ---------------- previous songs ---------------- */
+
+// Spotify's "recently played" list (songs played for 30 seconds or more, newest first), cut down to RECENT songs.
+// The same song played twice in a row shows once. Reused for a minute, or until the track playing changes.
+async function recent(env) {
+  if (recentMemo && Date.now() < recentMemo.until) return recentMemo.body;
+  let body, hold = RECENT_HOLD;
+  try { ({ body, hold = RECENT_HOLD } = await askRecent(env)); }
+  catch (err) { console.error("listening: recent: " + (err && err.message)); body = { status: "ok", tracks: [] }; hold = 30000; }
+  recentMemo = { until: Date.now() + hold, body };
+  return body;
+}
+async function askRecent(env) {
+  if (!keys(env) || !env.MADE) return { body: { status: "off", why: "unset" } };
+  const auth = await env.MADE.get("s:auth", "json");
+  if (!auth || !auth.refresh) return { body: { status: "off", why: (await env.MADE.get("s:gone")) ? "expired" : "none" } };
+  // connected before this permission was asked for: say so without asking Spotify (it would only refuse)
+  if (typeof auth.scope === "string" && !/\buser-read-recently-played\b/.test(auth.scope)) return { body: { status: "scope" } };
+  const res = await spotify(env, auth, "/v1/me/player/recently-played?limit=30");
+  if (!res) return { body: { status: "off", why: "expired" } };
+  if (res.status === 403) return { body: { status: "scope" } };                              // the token doesn't carry the permission
+  if (res.status === 429) return { body: { status: "ok", tracks: [] }, hold: Math.min(300, Math.max(30, +res.headers.get("retry-after") || 30)) * 1000 };
+  if (res.status !== 200) return { body: { status: "ok", tracks: [] }, hold: 30000 };
+  const d = await res.json().catch(() => null);
+  const show = String(env.LISTENING_EXPLICIT || "").toLowerCase() === "show", tracks = [];
+  let before = null;
+  for (const it of (d && Array.isArray(d.items) ? d.items : [])) {
+    const t = it && it.track, at = Date.parse(it && it.played_at);
+    if (!t || typeof t.name !== "string" || !at) continue;
+    const id = String(t.id || t.uri || t.name);
+    if (id === before) continue;                             // (played twice in a row: once is enough)
+    before = id;
+    tracks.push(t.explicit && !show ? { veiled: true, at } : { ...track(t), at });
+    if (tracks.length >= RECENT) break;
+  }
+  return { body: { status: "ok", tracks } };
 }
 function spotifyHost(u, host) {
   try { const p = new URL(u); return p.protocol === "https:" && host.test(p.hostname) && u.length < 300; } catch (e) { return false; }
@@ -185,9 +246,9 @@ async function callback(env, url) {
     });
     const d = await res.json().catch(() => null);
     if (!res.ok || !d || !d.access_token || !d.refresh_token) { console.error("listening: connect was refused (" + res.status + ")"); return back("failed=token"); }
-    await Promise.all([env.MADE.put("s:auth", JSON.stringify({ refresh: d.refresh_token, since: new Date().toISOString() })), env.MADE.delete("s:gone")]);
+    await Promise.all([env.MADE.put("s:auth", JSON.stringify({ refresh: d.refresh_token, since: new Date().toISOString(), scope: typeof d.scope === "string" ? d.scope.slice(0, 300) : "" })), env.MADE.delete("s:gone")]);
     await hold(env, d);
-    memo = null;
+    memo = null; recentMemo = null;
     return back("connected");
   } catch (err) {
     console.error("listening: connect failed: " + (err && err.message));
@@ -197,6 +258,6 @@ async function callback(env, url) {
 
 async function disconnect(env, h) {
   await Promise.all([env.MADE.delete("s:auth"), env.MADE.delete("s:access"), env.MADE.delete("s:gone")]);
-  access = null; memo = null;
+  access = null; memo = null; recentMemo = null;
   return h.json({ status: "off", why: "none" });
 }

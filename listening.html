@@ -24,6 +24,8 @@
     .l-main p { margin: 0 0 12px; }
     #state { color: var(--hi); font-size: 15px; overflow-wrap: anywhere; }
     #state.is-no { color: #FF5C70; }
+    #prevState { margin-top: -6px; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+    #prevState.is-no { color: #FF5C70; }
     .l-main h2 { margin: 28px 0 10px; font-size: 13px; }
     .l-main ol { margin: 0 0 8px; padding-left: 3ch; color: var(--text); }
     .l-main li { margin: 0 0 10px; }
@@ -49,7 +51,8 @@
   </header>
   <main class="l-main">
     <p id="state" role="status">checking…</p>
-    <p class="l-note">this page connects the Spotify account behind the "sam is listening to" chip on the home page and the résumé. it is for the site's owner: both buttons need the password.</p>
+    <p id="prevState" role="status" hidden></p>
+    <p class="l-note">this page connects the Spotify account behind the "sam is listening to" chip on the home page and the résumé, and the now playing page with its "previous songs". it is for the site's owner: both buttons need the password.</p>
 
     <form id="form" novalidate>
       <input id="key" type="password" autocomplete="current-password" placeholder="password" aria-label="Password">
@@ -62,7 +65,7 @@
     <ol>
       <li>In the Spotify developer dashboard, create an app that uses the Web API, and give it this redirect address, exactly:<br><code id="redirect"></code></li>
       <li>In the Cloudflare dashboard, where <code>ANTHROPIC_API_KEY</code> and <code>REMAKE_KEY</code> are, add the app's two keys as secrets named <code>SPOTIFY_CLIENT_ID</code> and <code>SPOTIFY_CLIENT_SECRET</code>.</li>
-      <li>Come back here, type the password and press <b>connect spotify</b>. Spotify asks you to agree to one thing: letting this site read what is currently playing.</li>
+      <li>Come back here, type the password and press <b>connect spotify</b>. Spotify asks you to agree to two things: letting this site read what is currently playing, and what you played recently (for "previous songs" on the now playing page).</li>
     </ol>
     <p class="l-note">Spotify ends the connection six months after you agree, however much it is used. The chip then stops showing, and this page says to connect again. Connect from the address visitors use: the redirect address above has to match the one in the Spotify app.</p>
     <p class="l-note">Only music shows: no podcasts. Explicit tracks show like any other. <b>disconnect</b> takes the chip off the site within a minute.</p>
@@ -87,7 +90,18 @@
           if (d.status === "playing") state.textContent = "connected. playing now: " + (d.veiled ? "something explicit (shown without its name)" : d.name + (d.artists && d.artists.length ? " · " + d.artists.join(", ") : ""));
           else if (d.status === "idle") state.textContent = "connected. nothing is playing right now.";
           else state.textContent = WHY[d.why] || "not connected.";
+          if (d.status === "playing" || d.status === "idle") checkPrev(); else prevState.hidden = true;
         }).catch(function () { state.textContent = "couldn't reach the site's Worker."; state.classList.add("is-no"); });
+      }
+      // "previous songs" needs a second permission: a connection made before it was asked for has to be made again
+      var prevState = document.getElementById("prevState");
+      function checkPrev() {
+        fetch("/api/listening/recent", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+          prevState.hidden = false; prevState.classList.toggle("is-no", d.status === "scope");
+          if (d.status === "scope") prevState.textContent = "previous songs: off. this connection was made before the site asked to read your recently played songs. press connect spotify once more to agree to it.";
+          else if (d.status === "ok") prevState.textContent = "previous songs: on" + (d.tracks && d.tracks.length ? ", " + d.tracks.length + " shown on the now playing page." : ". nothing played recently.");
+          else prevState.hidden = true;
+        }).catch(function () { prevState.hidden = true; });
       }
       check();
 
