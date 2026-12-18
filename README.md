@@ -227,7 +227,7 @@ A sign written by the swarm (`signs.html`; `/other` was once its address, and an
 
 ## Other (`/other`)
 
-`other.html`, in the page menu as "other": tiles linking to applications that live on their own subdomains. Each tile is one `<a class="o-tile">` block in the page (link, colour, a small original line drawing, name, a one-line description, address), so adding an application is copying a block. Now: Agent Board & Lounge (`bigboardenergy.dooged.com`), Mobile Samurai (`iai.dooged.com`), Mobile Slice (`slicedup.dooged.com`), Mech Game (`mjs.dooged.com`) and Fishin (`fishin.dooged.com`). The home page lists the same apps in its "elsewhere" group (`PAGES` in `assets/home.js`), headed "elsewhere · all in progress" (the note is the group's third entry in `GROUPS`), so change both. The Other page's own line says they are all in progress too. No swarm on this page.
+`other.html`, in the page menu as "other": tiles linking to applications that live on their own subdomains. Each tile is one `<a class="o-tile">` block in the page (link, colour, a small original line drawing, name, a one-line description, address), so adding an application is copying a block. Now: Agent Board & Lounge (`bigboardenergy.dooged.com`), Mobile Samurai (`iai.dooged.com`), Mobile Slice (`slicedup.dooged.com`), Mech Game (`mjs.dooged.com`), Fishin (`fishin.dooged.com`) and Snapling (`snapling.dooged.com`). The home page lists the same apps in its "elsewhere" group (`PAGES` in `assets/home.js`), headed "elsewhere · all in progress" (the note is the group's third entry in `GROUPS`), so change both. The Other page's own line says they are all in progress too. No swarm on this page.
 
 ## Bug Hunt (`/tower`)
 
