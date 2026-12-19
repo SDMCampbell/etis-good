@@ -1,5 +1,5 @@
 // The site's page menu: a "more" dropdown in the top right of every page. Put <span class="site-menu-slot"
-// data-here="..."></span> where it goes; data-here marks the current page (home, resume, game, now, music, band, amen, signs, tower, other).
+// data-here="..."></span> where it goes; data-here marks the current page (home, resume, game, now, music, band, amen, signs, tower, other = Slop City).
 // Pages are grouped: a group is a submenu, which opens to the side on a wide screen (on hover, or a click/tap) and
 // in place on a narrow one. The group holding the current page is marked.
 (function () {
@@ -9,7 +9,7 @@
     ["games", [["game", "fight_game.html", "wars"], ["tower", "tower.html", "tower"]]],
     ["music", [["now", "now.html", "now playing"], ["music", "music.html", "visualizer"], ["amen", "amen.html", "amen"], ["band", "band.html", "band"]]],
     ["misc", [["signs", "signs.html", "signs"]]],
-    ["other", "other.html", "other"]
+    ["other", "slop-city.html", "slop city"]
   ];
   var hover = matchMedia("(hover: hover) and (min-width: 600px)");
   function link(p, here) { return '<a href="' + p[1] + '"' + (p[0] === here ? ' aria-current="page"' : "") + ">" + p[2] + "</a>"; }

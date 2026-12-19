@@ -45,6 +45,8 @@ export default {
     if ((m = /^\/api\/make\/([^/]+)$/.exec(url.pathname))) return api(m[1], req, env);
     if (url.pathname === "/api/made") return made(url, env);
     if (/^\/api\/listening(\/|$)/.test(url.pathname)) return listening(req, env, url, { json, locked, foreign });
+    // the Slop City page was /other until 2026-12-19: old links (and old sign links, which it passes on) still work
+    if (/^\/other(\.html|\/)?$/.test(url.pathname)) return Response.redirect(url.origin + "/slop-city" + url.search, 301);
     return env.ASSETS.fetch(req);
   }
 };

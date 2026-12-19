@@ -13,7 +13,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   var GREEN = "#39FF7A", RED = "#FF5C70", BLUE = "#6FD6FF", GOLD = "#F5D547", VIOLET = "#C38BFF";
-  // Small original line drawings, 48 x 48, drawn in each page's colour (the last six are the Other page's).
+  // Small original line drawings, 48 x 48, drawn in each page's colour (the last six are Slop City's, the page at /slop-city).
   var ICON = {
     resume: '<rect x="10" y="6" width="28" height="36" rx="2"/><path d="M16 15h16M16 22h16M16 29h10"/>',
     make: '<path d="M8 36h32M14 30V14h8a5 5 0 0 1 0 10h-8M30 12v6M27 15h6M36 22v4M34 24h4"/>',
@@ -36,7 +36,7 @@
   // The groups, in order, and the pages. k: its name here; href: where it goes; path: its address as the directory
   // shows it; line: the short description; long: the showcase's longer one (pages with a "pan" get a band there);
   // go: the label on its button.
-  var GROUPS = [["start", "start here"], ["make", "make"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "elsewhere", "all in progress"]];      // (a third entry: a note beside the heading)
+  var GROUPS = [["start", "start here"], ["make", "make"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "slop city", "all in progress"]];      // (a third entry: a note beside the heading)
   var PAGES = [
     { k: "resume", g: "start", c: GREEN, feat: true, href: "resume.html", path: "/resume", name: "Résumé", line: "Experience, skills and how to reach me.",
       long: "Experience, skills and how to reach me, built in front of you by cursors, samurai, robots, wizards or ninjas.", go: "read the résumé →", pan: "resume" },
