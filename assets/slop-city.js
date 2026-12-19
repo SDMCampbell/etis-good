@@ -1,15 +1,16 @@
-// Slop City: each tile gets a line saying how many times its app has been deployed and how long ago it was last
-// updated ("38 deploys · updated 2 days ago"), from /api/apps (worker/apps.js, which reads Cloudflare's own
-// records). The page's line at the top then holds the order: "by last updated" or "by most deploys", a button that
-// switches between the two, remembered in localStorage.slopSort. If /api/apps has nothing (no token set, an error,
+// Slop City: each tile gets a small line at its foot saying how many times its app has been deployed and how long ago
+// the last one was ("Deploy 22 - 1 hour ago"), from /api/apps (worker/apps.js, which reads Cloudflare's own
+// records). The page's line at the top then holds the order: "by last updated", "by most deploys" or "A to Z", a
+// button that steps through the three, remembered in localStorage.slopSort. If /api/apps has nothing (no token set, an error,
 // an app it doesn't know), the page stays as written: tiles in their own order, no lines, no button.
 // window.APPS_MOCK stands in for /api/apps in the preview.
 (function () {
   var grid = document.getElementById("tiles"), note = document.querySelector(".o-note");
   if (!grid || !note) return;
   var tiles = [].slice.call(grid.querySelectorAll("a.o-tile"));
+  var SORTS = ["updated", "deploys", "az"], LABEL = { updated: "by last updated", deploys: "by most deploys", az: "A to Z" };
   var info = new Map(), sort = "updated";
-  try { if (localStorage.getItem("slopSort") === "deploys") sort = "deploys"; } catch (e) {}
+  try { var saved = localStorage.getItem("slopSort"); if (SORTS.indexOf(saved) >= 0) sort = saved; } catch (e) {}
 
   // like the made page: under a day in hours, then in days on the visitor's calendar
   function ago(ms) {
@@ -28,19 +29,20 @@
       var old = a.querySelector(".o-stats"); if (old) old.remove();
       if (n === null && t === null) return;
       var el = document.createElement("span"); el.className = "o-stats";
-      // two pieces that each stay on one line, so a narrow tile breaks at the dot and nowhere else
-      [n === null ? "" : n + (n === 1 ? " deploy" : " deploys"), t === null ? "" : "updated " + ago(t)].filter(Boolean).forEach(function (txt, i) {
-        if (i) el.appendChild(document.createTextNode(" · "));
+      // two pieces that each stay on one line, so a narrow tile breaks at the dash and nowhere else
+      [n === null ? "" : "Deploy " + n, t === null ? "" : (n === null ? "updated " : "") + ago(t)].filter(Boolean).forEach(function (txt, i) {
+        if (i) el.appendChild(document.createTextNode(" - "));
         var part = document.createElement("span"); part.textContent = txt; el.appendChild(part);
       });
       if (t !== null) el.title = "last deployed " + new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-      var at = a.querySelector(".o-host"); a.insertBefore(el, at ? at.nextSibling : a.querySelector(".o-go"));
+      a.appendChild(el);                                               // at the foot of the tile, under "open"
     });
   }
 
+  function name(a) { var n = a.querySelector(".o-name"); return n ? n.textContent.trim() : ""; }
   function order() {
     var key = sort === "deploys" ? "deploys" : "updated";
-    var sorted = tiles.slice().sort(function (x, y) {
+    var sorted = tiles.slice().sort(sort === "az" ? function (x, y) { return name(x).localeCompare(name(y), undefined, { sensitivity: "base" }); } : function (x, y) {
       var a = info.get(x)[key], b = info.get(y)[key];
       if (a === null && b === null) return tiles.indexOf(x) - tiles.indexOf(y);
       if (a === null) return 1; if (b === null) return -1;
@@ -52,10 +54,11 @@
   function header(refocus) {
     note.textContent = "other apps, each on its own subdomain, ";
     var b = document.createElement("button"); b.type = "button"; b.id = "sort";
-    b.textContent = sort === "deploys" ? "by most deploys" : "by last updated";
-    b.title = sort === "deploys" ? "change the order to by last updated" : "change the order to by most deploys";
+    var next = SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length];
+    b.textContent = LABEL[sort];
+    b.title = "change the order to " + LABEL[next];
     b.onclick = function () {
-      sort = sort === "deploys" ? "updated" : "deploys";
+      sort = next;
       try { localStorage.setItem("slopSort", sort); } catch (e) {}
       order(); header(true);
     };

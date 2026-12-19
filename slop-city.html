@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Slop City · Samuel Campbell</title>
-  <meta name="description" content="Slop City: other applications by Samuel Campbell, each on its own subdomain: Agent Board &amp; Lounge, Mobile Samurai, Mobile Slice, Mech Game, Fishin and Snapling.">
+  <meta name="description" content="Slop City: other applications by Samuel Campbell, each on its own subdomain: Agent Board &amp; Lounge, Mobile Samurai, Mobile Slice, Desktop Mech Game, Mobile Fishin and Snapling.">
   <meta name="theme-color" content="#050806">
   <!-- Slop City (/slop-city; /other until 2026-12-19, and the Worker still sends /other here). Before that, /other was
        Swarm Sign's address: an old link that carries a sign message or style still opens the sign -->
@@ -35,7 +35,8 @@
     .o-name { max-width: 100%; font-size: 16px; font-weight: 700; color: var(--hi); overflow-wrap: anywhere; }
     .o-desc { max-width: 100%; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }      /* a line on what it is */
     .o-host { max-width: 100%; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
-    .o-stats { max-width: 100%; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }   /* "38 deploys · updated 2 days ago" (assets/slop-city.js) */
+    /* "Deploy 22 - 1 hour ago" (assets/slop-city.js): small, at the foot of the tile, under the open button */
+    .o-stats { max-width: 100%; margin-top: 4px; color: var(--dim); font-size: 11px; opacity: .8; overflow-wrap: anywhere; }
     .o-stats span { white-space: nowrap; }
     #sort { font: inherit; color: var(--accent); background: none; border: 0; border-bottom: 1px dashed var(--accent); padding: 0; cursor: pointer; white-space: nowrap; }
     #sort:hover, #sort:focus-visible { color: var(--hi); border-bottom-style: solid; outline: none; }
@@ -104,8 +105,8 @@
         <path class="solid" d="M16 21 H32 L29 27 H19 Z"/>
         <path d="M24 10 V4 M12 22 H8 V29 H12 M36 22 H40 V29 H36 M21 34 H27"/>
       </svg>
-      <span class="o-name">Mech Game</span>
-      <span class="o-desc">Pure JS Mech Browser Game, on desktop only (for now)</span>
+      <span class="o-name">Desktop Mech Game</span>
+      <span class="o-desc">Anime/Mech (Animech?) Browser Game in Three.js, desktop only for now</span>
       <span class="o-host">mjs.dooged.com</span>
       <span class="o-go" aria-hidden="true">open ↗</span>
     </a>
@@ -121,8 +122,8 @@
         <path d="M40 31.5 V37 Q40 40.5 37 40 Q35.5 39.5 36 38"/>
         <path d="M28 33 Q32 31 36 33 M44 33 Q46 32 47 33" stroke-dasharray="1 4" opacity=".7"/>
       </svg>
-      <span class="o-name">Fishin</span>
-      <span class="o-desc">Mobile Fishing Game</span>
+      <span class="o-name">Mobile Fishin</span>
+      <span class="o-desc">Reel Trouble - a fishing simulator</span>
       <span class="o-host">fishin.dooged.com</span>
       <span class="o-go" aria-hidden="true">open ↗</span>
     </a>
