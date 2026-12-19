@@ -36,6 +36,8 @@ worker/listening.js      the Worker's side of it: asks Spotify what's playing, a
 listening.html           the owner's page for connecting or disconnecting Spotify (/listening; not in the menu)
 wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
 slop-city.html           Slop City (/slop-city, once /other): tiles linking to Sam's apps on their own subdomains
+assets/slop-city.js      each Slop City tile's deploy line, and the order switch at the top
+worker/apps.js           /api/apps: each app's deploy count and last update, from Cloudflare's records
 .assetsignore            the files here that aren't part of the website
 CLAUDE.md                ground rules and a map of the site for Claude Code (not part of the website)
 tools/                   local checks: width sweeps, the home page's style switch, /now, the Worker's Spotify routes
@@ -232,6 +234,8 @@ A sign written by the swarm (`signs.html`; `/other` was once its address, and an
 ## Slop City (`/slop-city`)
 
 `slop-city.html`, in the page menu as "slop city" (the page was called Other, at `/other`, until 2026-12-19; the Worker sends `/other` and `/other.html` there, keeping the query): tiles linking to applications that live on their own subdomains. Each tile is one `<a class="o-tile">` block in the page (link, colour, a small original line drawing, name, a one-line description, address), so adding an application is copying a block. Now: Agent Board & Lounge (`bigboardenergy.dooged.com`), Mobile Samurai (`iai.dooged.com`), Mobile Slice (`slicedup.dooged.com`), Mech Game (`mjs.dooged.com`), Fishin (`fishin.dooged.com`) and Snapling (`snapling.dooged.com`). The home page lists the same apps in its "slop city" group (key `elsewhere`, `PAGES` in `assets/home.js`), headed "slop city · all in progress" (the name and note are the group's second and third entries in `GROUPS`), so change both. The page's own line says they are all in progress too. No swarm on this page.
+
+**Deploy lines and order.** Each tile shows how many times its app has been deployed and when it was last updated ("38 deploys · updated 2 days ago"), and the line at the top holds the order: **by last updated** or **by most deploys**, a button like the made page's, remembered in the browser. The numbers come from `/api/apps` (`worker/apps.js`), which reads Cloudflare's own records, not GitHub: it lists the account's custom domains (each subdomain and the Worker behind it), then each Worker's builds, and counts the successful production deploys (not failed, preview or pull-request builds); "updated" is when the newest one finished, or, for a Worker deployed by hand, when it was last changed. Only subdomains of the site's own domain are counted, so a new app shows up by itself once its subdomain is live. The answer is kept for an hour and refreshed in the background. It needs two secrets in the Cloudflare dashboard, never in this repository: `CF_API_TOKEN` (an API token with one read-only permission, Account › Workers Metadata › Read) and `CF_ACCOUNT_ID`. Without them, or if Cloudflare can't be reached, the page shows as written: its own order, no lines, no button. Nothing links to GitHub.
 
 ## Bug Hunt (`/tower`)
 

@@ -12,7 +12,7 @@ The README has the detail on every page and feature; this file is the rules and 
   committed, ask in one line whether to push it, naming the commit.
 - **No secrets in the repo.** It is public. Never put a key, token or password in any file, `wrangler.jsonc`
   included. The secrets live in Cloudflare only: `ANTHROPIC_API_KEY`, `REMAKE_KEY`, `SPOTIFY_CLIENT_ID`,
-  `SPOTIFY_CLIENT_SECRET`. Claude never asks for, is given, types or handles any of them, including the remake
+  `SPOTIFY_CLIENT_SECRET`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`. Claude never asks for, is given, types or handles any of them, including the remake
   password, and never types it into the live site. Tests use made-up values (`local-test-key`, `test-id`).
 - **Original designs only.** No copied characters, brands, logos or artwork. Draw new things. The one exception:
   Spotify's own logo files (`assets/spotify-*.svg`), used unaltered, never redrawn or edited.
@@ -35,7 +35,7 @@ handles a few routes; everything else is a file. Cloudflare serves `/page` for `
 | `/resume` | `resume.html` | content in `assets/resume-data.js` (the only place to edit it), rendered by `assets/content.js` |
 | `/make/WORD`, `/made` | `assets/make.js`, `assets/make-kit.js`, `made.html`, `worker/maker.js`, `check.js`, `kit.js`, `plural.js`, `samples.js` | an AI draws one icon per word (once, kept in KV), and a swarm of it builds the résumé |
 | `/now`, `/listening` | `now.html`, `assets/now.js`, `assets/listening.js`, `listening.html`, `worker/listening.js` | what's playing on Sam's Spotify; "previous songs"; the corner chip; `/listening` is the owner's connect page |
-| `/slop-city` | `slop-city.html` | tiles linking to Sam's apps on subdomains (was `/other`; the Worker redirects). The same apps are the home page's "slop city" group: change both |
+| `/slop-city` | `slop-city.html`, `assets/slop-city.js`, `worker/apps.js` | tiles linking to Sam's apps on subdomains (was `/other`; the Worker redirects), each with "N deploys · updated X ago" from Cloudflare's records and a sort in the top line. The same apps are the home page's "slop city" group: change both |
 | games, music, misc | `fight_game.html`, `tower.html`, `music.html`, `band.html`, `amen.html`, `signs.html` | wars, bug hunt, visualizer, band, the Amen break, signs |
 
 - **The swarm:** `assets/swarm-intro.js` is a vendored MIT library, heavily patched; every change is marked
@@ -43,8 +43,8 @@ handles a few routes; everything else is a file. Cloudflare serves `/page` for `
   `window.SWARM_PAGE` hooks). Figure modes: `samurai.js`, `robot.js`, `wizard.js`, `ninja.js`.
 - **Menu:** `assets/menu.js`, on every page.
 - **Worker routes:** `/make/*`, `/api/make/*`, `/api/made`, `/api/listening`, `/api/listening/recent`,
-  `/api/listening/connect|callback|disconnect`, and the `/other` redirect. Store: KV `MADE` (`w:WORD` for icons;
-  `s:auth`, `s:access`, `s:state:*`, `s:gone` for Spotify). Settings in `wrangler.jsonc`; `.assetsignore` lists
+  `/api/listening/connect|callback|disconnect`, `/api/apps`, and the `/other` redirect. Store: KV `MADE` (`w:WORD`
+  for icons; `s:auth`, `s:access`, `s:state:*`, `s:gone` for Spotify; `apps:stats` for Slop City's numbers). Settings in `wrangler.jsonc`; `.assetsignore` lists
   files that aren't part of the site.
 
 ## Things that bite

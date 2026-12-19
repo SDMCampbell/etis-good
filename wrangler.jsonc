@@ -25,5 +25,7 @@
     // in the Cloudflare dashboard, and one sign-in at /listening). "show": a track Spotify marks explicit shows
     // like any other. "veil": it shows as "something explicit", with no title, artist, cover or link.
     "LISTENING_EXPLICIT": "show"
+    // Slop City's deploy counts (worker/apps.js) need the CF_API_TOKEN and CF_ACCOUNT_ID secrets, set in the
+    // Cloudflare dashboard. Only custom domains under the site's own domain are counted.
   }
 }

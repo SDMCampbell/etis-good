@@ -28,6 +28,7 @@ Then, in a second terminal, also from the repo folder:
 | `python3 tools/sweep.py` | every page, resized from 320 to 1920px wide in 20px steps: nothing scrolls sideways, nothing sticks out of its box or off screen, no script errors (the home page in all three styles) | ~2 min |
 | `python3 tools/sweep.py home now` | the same, for the pages named | |
 | `python3 tools/home_styles.py` | the home page's directory / tiles / showcase switch: each change finishes, nothing left mid-move, in every figure mode | ~1 min |
+| `python3 tools/slop_city.py` | `/slop-city`: each tile's deploy line, the order switch (click, Enter, remembered), and the page as written when there are no numbers | ~20 s |
 | `python3 tools/now_page.py` | `/now`: the build (progress line last, no figure over the cover), "previous songs", a track change with the player open, nothing playing, failures, hostile text, every figure mode | ~2 min |
 
 Each line prints `PASS` or `FAIL` with what went wrong; the exit code is 0 only if all passed. Screenshots are saved
@@ -50,6 +51,21 @@ It covers connecting (password, both permissions asked for), `/api/listening` (p
 errors, hostile data, the held answer) and `/api/listening/recent` (repeats, the hold, old connections without the
 permission, errors) and disconnecting. To start each case fresh it briefly appends a comment to
 `worker/listening.js` so wrangler reloads, and always puts the file back.
+
+## The Worker's /api/apps
+
+`tools/worker_apps.py` runs the real Worker against `tools/fake_cloudflare.mjs`, a stand-in for the three Cloudflare
+API calls it makes (custom domains, Workers, builds), with a made-up token. From the repo folder:
+
+```
+node tools/fake_cloudflare.mjs
+npx wrangler dev --port 8787 --var MAKER:mock --var CF_API_URL:http://127.0.0.1:8898 --var CF_API_TOKEN:test-token --var CF_ACCOUNT_ID:acct --var APPS_DOMAIN:dooged.com
+python3 tools/worker_apps.py
+```
+
+It covers which subdomains count, which builds count as deploys (failed, preview and pull-request ones don't), a
+Worker deployed by hand, paging past 200 builds, the hour's hold, and Cloudflare failing. Like the Spotify test it
+briefly changes `worker/apps.js` to make wrangler reload, and puts it back.
 
 ## Also useful
 

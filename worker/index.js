@@ -11,6 +11,8 @@
 //   /api/listening      what is playing on the owner's Spotify right now, for the "sam is listening to" line on
 //                       the résumé page; /api/listening/recent, the songs before it, for /now; and /api/listening/connect, /callback and /disconnect, which attach the
 //                       Spotify account (owner only, same password as remake). All of it is in worker/listening.js.
+//   /api/apps           how many times, and how lately, each app on Slop City has been deployed, from Cloudflare's
+//                       own records (worker/apps.js; needs the CF_API_TOKEN and CF_ACCOUNT_ID secrets).
 //
 // A word is 2-24 letters, a-z, and has to be a real noun: the AI declines anything that isn't a word or doesn't
 // name a thing, and that answer is kept too, so a nonsense word is only ever asked about once. Each one is drawn once and kept in the MADE key-value store, so a link costs
@@ -31,13 +33,14 @@ import { ask, choose } from "./maker.js";
 import { check, traits } from "./check.js";
 import { singulars, plurals, singularFrom } from "./plural.js";
 import { listening } from "./listening.js";
+import { apps } from "./apps.js";
 
 const WORD = /^[a-z]{2,24}$/;
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     let m;
     if ((m = /^\/make\/([^/]+)\/?$/.exec(url.pathname))) return page(m[1], url, env);
@@ -45,6 +48,7 @@ export default {
     if ((m = /^\/api\/make\/([^/]+)$/.exec(url.pathname))) return api(m[1], req, env);
     if (url.pathname === "/api/made") return made(url, env);
     if (/^\/api\/listening(\/|$)/.test(url.pathname)) return listening(req, env, url, { json, locked, foreign });
+    if (url.pathname === "/api/apps") return apps(req, env, ctx, { json });
     // the Slop City page was /other until 2026-12-19: old links (and old sign links, which it passes on) still work
     if (/^\/other(\.html|\/)?$/.test(url.pathname)) return Response.redirect(url.origin + "/slop-city" + url.search, 301);
     return env.ASSETS.fetch(req);

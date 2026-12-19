@@ -17,7 +17,8 @@
   <style>
     /* Other: tiles linking to applications that live on their own subdomains. To add one, copy an <a class="o-tile">
        block in <main>: its link, a colour (--tile), a small line drawing (48 x 48, drawn in that colour), its name
-       and its address. No swarm on this page. */
+       and its address. No swarm on this page. Each tile's deploy line and the order at the top come from
+       assets/slop-city.js. */
     body.other-page { font-size: 13px; }
     .o-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 18px 6px; position: relative; z-index: 2; }
     .o-top h1 { margin: 0 8px 0 0; font-size: 18px; letter-spacing: .14em; color: var(--hi); }
@@ -34,6 +35,10 @@
     .o-name { max-width: 100%; font-size: 16px; font-weight: 700; color: var(--hi); overflow-wrap: anywhere; }
     .o-desc { max-width: 100%; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }      /* a line on what it is */
     .o-host { max-width: 100%; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
+    .o-stats { max-width: 100%; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }   /* "38 deploys · updated 2 days ago" (assets/slop-city.js) */
+    .o-stats span { white-space: nowrap; }
+    #sort { font: inherit; color: var(--accent); background: none; border: 0; border-bottom: 1px dashed var(--accent); padding: 0; cursor: pointer; white-space: nowrap; }
+    #sort:hover, #sort:focus-visible { color: var(--hi); border-bottom-style: solid; outline: none; }
     .o-go { margin-top: 10px; padding: 3px 12px; font-size: 11px; color: var(--tile); border: 1px solid color-mix(in srgb, var(--tile) 45%, transparent); border-radius: 3px; }
     .o-tile:hover .o-go, .o-tile:focus-visible .o-go { color: var(--bg); background: var(--tile); border-color: var(--tile); }
     /* a little lift on the hovered tile's drawing, unless the visitor chose "without animation" */
@@ -143,5 +148,6 @@
   <script>window.MODE = "normal"; /* motion: the visitor's choice from the résumé page ("play it anyway" / "without animation") wins over the device setting */ window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })(); if (window.MOTION) document.documentElement.classList.add("moves");</script>
   <script src="assets/menu.js"></script>
   <script src="assets/matrix.js"></script>
+  <script src="assets/slop-city.js"></script>
 </body>
 </html>

@@ -46,6 +46,15 @@ RECENT = {"status": "ok", "tracks": [track(1, "Earlier Song", ["Artist A"], 3), 
           track(3, "A very long song title that goes on and on well past where a row can hold it (Extended Mix)", ["One", "Two", "Three"], 15),
           {"veiled": True, "at": NOW_MS - 30 * 60000}] + [track(10 + i, "Song %d" % i, ["Band %d" % i], 60 * (i + 1)) for i in range(8)]}
 
+# what /api/apps answers (Slop City's deploy counts): made-up numbers for the six apps
+APPS = {"status": "ok", "at": NOW_MS, "apps": {
+    "bigboardenergy.dooged.com": {"deploys": 41, "updated": NOW_MS - 3 * 3600000},
+    "iai.dooged.com": {"deploys": 8, "updated": NOW_MS - 3 * 86400000},
+    "slicedup.dooged.com": {"deploys": 7, "updated": NOW_MS - 30 * 3600000},
+    "mjs.dooged.com": {"deploys": None, "updated": NOW_MS - 20 * 60000},
+    "fishin.dooged.com": {"deploys": 75, "updated": NOW_MS - 4 * 86400000},
+    "snapling.dooged.com": {"deploys": 1, "updated": NOW_MS - 26 * 86400000}}}
+
 # Spotify's iframe API, stubbed: createController swaps the slot for an empty iframe; window.__stub.emit(name, data)
 # fires player events ("playback_update" with {isPaused, position, duration}) for tests.
 SPOTIFY_STUB = """(function(){ var L={}; var ctl={ addListener:function(n,f){(L[n]=L[n]||[]).push(f)}, loadEntity:function(u){ window.__stub.loads.push(u) }, play:function(){ window.__stub.plays++ }, pause:function(){}, resume:function(){}, togglePlay:function(){}, seek:function(){}, destroy:function(){} };
@@ -59,14 +68,14 @@ async def browser(p):
     return await p.chromium.launch(executable_path=exe or None, headless=os.environ.get("HEADED") != "1")
 
 
-async def open_page(b, path, w=1280, h=800, listening=None, recent=None, made=MADE, init=None, motion=None, recent_delay=0):
-    """Open a page of the site with the stand-ins in place. listening / recent: what /api/listening and
-    /api/listening/recent answer (a dict, or "500" for a failure). They can be changed while the page is open
-    through pg.answers["listening"] / pg.answers["recent"]. pg.errs collects script errors."""
+async def open_page(b, path, w=1280, h=800, listening=None, recent=None, made=MADE, init=None, motion=None, recent_delay=0, apps=APPS):
+    """Open a page of the site with the stand-ins in place. listening / recent / apps: what /api/listening,
+    /api/listening/recent and /api/apps answer (a dict, or "500" for a failure). They can be changed while the page is open
+    through pg.answers["listening"] / pg.answers["recent"] / pg.answers["apps"]. pg.errs collects script errors."""
     ctx = await b.new_context(viewport={"width": w, "height": h})
     pg = await ctx.new_page()
     pg.errs = []
-    pg.answers = {"listening": listening if listening is not None else {"status": "idle"}, "recent": recent if recent is not None else {"status": "ok", "tracks": []}}
+    pg.answers = {"listening": listening if listening is not None else {"status": "idle"}, "recent": recent if recent is not None else {"status": "ok", "tracks": []}, "apps": apps}
     pg.on("pageerror", lambda e: pg.errs.append("PAGEERROR " + str(e)))
     pg.on("console", lambda m: pg.errs.append(m.text) if m.type == "error" and "ERR_" not in m.text and "Failed to load resource" not in m.text else None)   # (not the browser's own notes of a failed request, which tests cause on purpose)
 
@@ -82,6 +91,7 @@ async def open_page(b, path, w=1280, h=800, listening=None, recent=None, made=MA
     await pg.route("**/api/made**", lambda r: r.fulfill(body=json.dumps(made), content_type="application/json"))
     await pg.route("**/api/listening", lambda r: answer(r, "listening"))
     await pg.route("**/api/listening/recent", lambda r: answer(r, "recent", recent_delay))
+    await pg.route("**/api/apps", lambda r: answer(r, "apps"))
     if motion == "off": await pg.add_init_script("try{localStorage.setItem('motion','off')}catch(e){}")
     if init: await pg.add_init_script(init)
     await pg.goto(SITE + path)
