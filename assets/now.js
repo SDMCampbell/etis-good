@@ -166,7 +166,10 @@
     [].forEach.call(frame.querySelectorAll(".n-brick"), function (b, i) {
       var q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, len = Math.hypot(dx, dy) || 1;
       var far = 150 + ((i * 53) % 160);                         // (a fixed spread, so it looks the same each time)
-      b.style.transition = "none"; b.style.transform = "translate(" + Math.round(dx / len * far) + "px," + Math.round(dy / len * far) + "px)"; b.classList.add("is-out");
+      // kept inside the window from side to side, so a phone's page never scrolls sideways while they wait
+      var x = dx / len * far, room = document.documentElement.clientWidth;
+      x = Math.max(8 - q.left, Math.min(room - 8 - q.right, x));
+      b.style.transition = "none"; b.style.transform = "translate(" + Math.round(x) + "px," + Math.round(dy / len * far) + "px)"; b.classList.add("is-out");
     });
   }
   function assemble(g) {
