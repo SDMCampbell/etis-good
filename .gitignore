@@ -16,3 +16,7 @@ dist/
 # Cloudflare local state and local-only settings
 .wrangler/
 .dev.vars
+
+# Local test output (tools/)
+tools/out/
+__pycache__/

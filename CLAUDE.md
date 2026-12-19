@@ -1,0 +1,61 @@
+# CLAUDE.md: working on etis-good
+
+Sam's (Samuel Campbell's) personal site: a home page, his résumé, and a set of toys built on a "swarm" of little
+figures that build each page. Live at https://dooged.com (also https://etis-good.samueldcampbell.workers.dev).
+The README has the detail on every page and feature; this file is the rules and the map.
+
+## Ground rules (Sam's; always)
+
+- **Commit, don't push.** Commit locally as `Samuel Campbell <SamuelDCampbell@gmail.com>`. Push to `main` only
+  when Sam says "push" (or "push it", "push it up"). A push deploys: Cloudflare rebuilds the live site from `main`
+  in about 2 to 4 minutes. After a push, wait for that and check the live page changed. When work is done and
+  committed, ask in one line whether to push it, naming the commit.
+- **No secrets in the repo.** It is public. Never put a key, token or password in any file, `wrangler.jsonc`
+  included. The secrets live in Cloudflare only: `ANTHROPIC_API_KEY`, `REMAKE_KEY`, `SPOTIFY_CLIENT_ID`,
+  `SPOTIFY_CLIENT_SECRET`. Claude never asks for, is given, types or handles any of them, including the remake
+  password, and never types it into the live site. Tests use made-up values (`local-test-key`, `test-id`).
+- **Original designs only.** No copied characters, brands, logos or artwork. Draw new things. The one exception:
+  Spotify's own logo files (`assets/spotify-*.svg`), used unaltered, never redrawn or edited.
+- **No GitHub link** anywhere on the site. Sam removed it on purpose.
+- **Test before saying it's done.** Run the checks in `tools/` (see tools/README.md) and look at the screenshots.
+  For anything laid out in a grid, sweep every width from 320 to 1920px, not a few sizes, and look at whole pages,
+  not just the part that changed.
+- **Say which choices were yours.** When Sam's request leaves something open (a colour, a drawing, wording, a
+  placement), pick something sensible, build it, and tell him in a line what you chose. Use his wording word for
+  word when he gives it.
+
+## Map
+
+Static HTML/CSS/JS with no build step or framework, served by a Cloudflare Worker (`worker/index.js`) that only
+handles a few routes; everything else is a file. Cloudflare serves `/page` for `page.html`.
+
+| page | file | notes |
+|---|---|---|
+| `/` home | `index.html`, `assets/home.js` | every page in one of three layouts (directory / tiles / showcase); the swarm carries pieces when it changes. `PAGES` and `GROUPS` in home.js list the pages |
+| `/resume` | `resume.html` | content in `assets/resume-data.js` (the only place to edit it), rendered by `assets/content.js` |
+| `/make/WORD`, `/made` | `assets/make.js`, `assets/make-kit.js`, `made.html`, `worker/maker.js`, `check.js`, `kit.js`, `plural.js`, `samples.js` | an AI draws one icon per word (once, kept in KV), and a swarm of it builds the résumé |
+| `/now`, `/listening` | `now.html`, `assets/now.js`, `assets/listening.js`, `listening.html`, `worker/listening.js` | what's playing on Sam's Spotify; "previous songs"; the corner chip; `/listening` is the owner's connect page |
+| `/slop-city` | `slop-city.html` | tiles linking to Sam's apps on subdomains (was `/other`; the Worker redirects). The same apps are the home page's "slop city" group: change both |
+| games, music, misc | `fight_game.html`, `tower.html`, `music.html`, `band.html`, `amen.html`, `signs.html` | wars, bug hunt, visualizer, band, the Amen break, signs |
+
+- **The swarm:** `assets/swarm-intro.js` is a vendored MIT library, heavily patched; every change is marked
+  `etis-good patch`. `assets/swarm-page.js` is the set-up the home and résumé pages share (modes, toggles, idle,
+  `window.SWARM_PAGE` hooks). Figure modes: `samurai.js`, `robot.js`, `wizard.js`, `ninja.js`.
+- **Menu:** `assets/menu.js`, on every page.
+- **Worker routes:** `/make/*`, `/api/make/*`, `/api/made`, `/api/listening`, `/api/listening/recent`,
+  `/api/listening/connect|callback|disconnect`, and the `/other` redirect. Store: KV `MADE` (`w:WORD` for icons;
+  `s:auth`, `s:access`, `s:state:*`, `s:gone` for Spotify). Settings in `wrangler.jsonc`; `.assetsignore` lists
+  files that aren't part of the site.
+
+## Things that bite
+
+- The swarm only builds elements that are visible when it starts; an element added later just appears. A page
+  with nothing to build needs a target (pages use a 2px `#dummy .tgt`), or the swarm ends at once.
+- In an idle hook, `a.x`/`a.y` is where the figure is going, not where it is: read its transform for that.
+- Spotify's rules: show cover art whole (no cropping, overlays, animation, or figures drawn over it), link
+  metadata back to Spotify, show Spotify's logo or icon with its content.
+- `/amen` has no swarm, on purpose. Its recording comes from a sample pack whose licence Sam has accepted; don't
+  add more files from that pack without asking.
+- The Spotify connection lasts six months, then Sam reconnects at `/listening`. A change to the permissions
+  asked for (`SCOPE` in `worker/listening.js`) also needs him to reconnect: tell him.
+- `/now` and the home page are wide pages with fixed bars: check narrow phones (320 to 400px) every time.

@@ -35,7 +35,11 @@ assets/listening.js      "sam is listening to": the chip on the résumé page sh
 worker/listening.js      the Worker's side of it: asks Spotify what's playing, and connects the Spotify account
 listening.html           the owner's page for connecting or disconnecting Spotify (/listening; not in the menu)
 wrangler.jsonc           how Cloudflare runs it: the Worker, the store for made words, and the limits
+slop-city.html           Slop City (/slop-city, once /other): tiles linking to Sam's apps on their own subdomains
 .assetsignore            the files here that aren't part of the website
+CLAUDE.md                ground rules and a map of the site for Claude Code (not part of the website)
+tools/                   local checks: width sweeps, the home page's style switch, /now, the Worker's Spotify routes
+                         against a stand-in Spotify (see tools/README.md; not part of the website)
 ```
 
 ## Home
