@@ -7,7 +7,8 @@ Start both first, from the repo folder, in two terminals:
 then:
   python3 tools/worker_apps.py
 
-The Worker keeps its answer in memory and in its local store for an hour. To start each case from a clean slate
+The Worker keeps its answer in memory and in its local store for 10 minutes (and waits for a fresh one once it is
+over an hour old). To start each case from a clean slate
 this script deletes the stored answer from wrangler's local store and appends a comment to worker/apps.js so wrangler
 reloads it; it always puts worker/apps.js back as it was. Don't edit that file while it runs.
 """
@@ -78,6 +79,20 @@ try:
     check("agent board: only a failed build -> no count", a.get("bigboardenergy.dooged.com", {}).get("deploys") is None, a.get("bigboardenergy.dooged.com"))
     c = dict(state()["calls"]); apps(); apps()
     check("held: Cloudflare not asked again", state()["calls"] == c, [c, state()["calls"]])
+
+    # how old a stored answer may be: under 10 minutes, kept; 10 to 60, shown at once and refreshed behind;
+    # over an hour, the request waits for a fresh one
+    def stored(age_min):
+        old = {"at": NOW - int(age_min * 60000), "body": {"status": "ok", "at": 1, "apps": {"old.dooged.com": {"deploys": 1, "updated": 1}}}}
+        subprocess.run(["npx", "wrangler", "kv", "key", "put", "apps:stats", json.dumps(old), "--binding", "MADE", "--local"], cwd=ROOT, capture_output=True)
+        N[0] += 1; SRC.write_text(ORIG + "// test reload %d\n" % N[0], encoding="utf-8"); time.sleep(3.5)
+    fake(mode="ok", domains=DOMAINS, scripts=SCRIPTS, builds=BUILDS)
+    stored(5); d = apps(); check("5-minute-old answer: kept, Cloudflare not asked", "old.dooged.com" in d.get("apps", {}) and not state()["calls"], [d, state()["calls"]])
+    stored(30); d = apps(); time.sleep(1.5); d2 = apps()
+    check("30-minute-old answer: shown at once, then refreshed", "old.dooged.com" in d.get("apps", {}) and "slicedup.dooged.com" in d2.get("apps", {}), [d, d2])
+    stored(120); d = apps(); check("2-hour-old answer: the request waits for a fresh one", "slicedup.dooged.com" in d.get("apps", {}), d)
+    fake(mode="500"); stored(120); t0 = time.time(); d = apps(); t1 = time.time() - t0; d2 = apps()
+    check("2-hour-old answer, Cloudflare down: old one shown, no long wait, not asked again at once", "old.dooged.com" in d.get("apps", {}) and t1 < 3.5 and "old.dooged.com" in d2.get("apps", {}), [d, round(t1, 1), state()["calls"]])
 
     fake(mode="builds500", domains=DOMAINS, scripts=SCRIPTS, builds=BUILDS); fresh()
     d = apps(); check("builds failing: still answers, dates from the Worker's last change", d.get("status") == "ok" and d["apps"]["snapling.dooged.com"]["deploys"] is None, d)

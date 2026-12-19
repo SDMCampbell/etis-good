@@ -10,15 +10,19 @@
 //
 // How: one call lists the account's custom domains (each hostname and the Worker behind it), one lists its Workers
 // (to get each one's tag), then one call per app lists its builds. Only hostnames under the site's own domain are
-// kept. The answer is kept in the MADE store and reused for an hour; an older one is still served at once while a
-// fresh one is fetched in the background, so a visitor never waits on Cloudflare's API.
+// kept. The answer is kept in the MADE store and reused for 10 minutes. After that the next visitor still gets it at
+// once while a fresh one is fetched in the background; but an answer more than an hour old (after a quiet spell) is
+// not shown while a fresh one can be had: the request waits for it, 3 seconds at most. About 9 calls to Cloudflare's
+// API per refresh, so at most about 1,300 a day, far under its limits; one write to the store per refresh.
 //
 // Needs two secrets, set in the Cloudflare dashboard (never in this repository):
 //   CF_API_TOKEN    an API token with one permission, Account > Workers Metadata > Read (read-only)
 //   CF_ACCOUNT_ID   the account's ID
 // CF_API_URL exists only so tests can point at a stand-in (tools/fake_cloudflare.mjs).
 
-const HOLD = 60 * 60 * 1000;            // how long an answer counts as fresh
+const HOLD = 10 * 60 * 1000;            // how long an answer counts as fresh
+const OLD = 60 * 60 * 1000;             // older than this, wait (briefly) for a fresh one rather than show it
+const WAIT = 3000;                      // how long a request will wait for that
 const KEY = "apps:stats";
 let memo = null;                        // {at, body}, the last answer in this isolate's memory
 let busy = null;                        // a refresh under way
@@ -27,14 +31,15 @@ export async function apps(req, env, ctx, h) {
   if (req.method !== "GET" && req.method !== "HEAD") return h.json({ status: "bad" }, 405);
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return h.json({ status: "off", why: "unset" });
   if (!memo && env.MADE) memo = await env.MADE.get(KEY, "json").catch(() => null);
-  const fresh = memo && Date.now() - memo.at < HOLD;
-  if (!fresh) {
+  const age = memo ? Date.now() - memo.at : Infinity;
+  if (age >= HOLD) {
     const job = busy || (busy = refresh(env, new URL(req.url).hostname).finally(() => { busy = null; }));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job);         // (finishes even if this request stops waiting)
     if (!memo) await job;                                 // nothing to show yet: wait for the first answer
-    else if (ctx && ctx.waitUntil) ctx.waitUntil(job);    // something older: show it, and refresh behind it
+    else if (age >= OLD) await Promise.race([job, new Promise((r) => setTimeout(r, WAIT))]);   // long out of date: wait a little for a fresh one
   }
   if (!memo) return h.json({ status: "error" }, 200, { "cache-control": "no-store" });
-  return h.json(memo.body, 200, { "cache-control": "public, max-age=300" });
+  return h.json(memo.body, 200, { "cache-control": "public, max-age=60" });
 }
 
 async function refresh(env, host) {
@@ -44,7 +49,8 @@ async function refresh(env, host) {
     if (env.MADE) await env.MADE.put(KEY, JSON.stringify(memo));
   } catch (err) {
     console.error("apps: " + (err && err.message));
-    if (memo) memo = { at: Date.now() - HOLD + 10 * 60 * 1000, body: memo.body };   // keep the old one; try again in 10 minutes
+    // keep the old one, served without waiting, and try again in 2 minutes (no one waits on a Cloudflare that's down)
+    if (memo) memo = { at: Date.now() - HOLD + 2 * 60 * 1000, body: memo.body };
   }
 }
 
