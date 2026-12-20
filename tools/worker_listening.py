@@ -18,9 +18,9 @@ from pathlib import Path
 
 W = "http://127.0.0.1:8787"; F = "http://127.0.0.1:8899"; KEY = "local-test-key"
 SRC = Path(__file__).resolve().parent.parent / "worker" / "listening.js"
-ORIG = SRC.read_text(encoding="utf-8"); N = [0]
+ORIG = SRC.read_bytes(); N = [0]  # bytes, so Windows line endings never creep in
 def restore(*_):
-    SRC.write_text(ORIG, encoding="utf-8")
+    SRC.write_bytes(ORIG)
 atexit.register(restore)
 signal.signal(signal.SIGINT, lambda *_: sys.exit(1))
 
@@ -32,7 +32,7 @@ def req(url, data=None, headers={}, method=None):
 def fake(**kw): return req(F + "/_set", kw)
 def state(): return req(F + "/_get")
 def fresh():
-    N[0] += 1; SRC.write_text(ORIG + "// test reload %d\n" % N[0], encoding="utf-8"); time.sleep(3.5)
+    N[0] += 1; SRC.write_bytes(ORIG + b"// test reload %d\n" % N[0]); time.sleep(3.5)
 def now(): return req(W + "/api/listening")
 def recent(): return req(W + "/api/listening/recent")
 OWNER = {"x-remake-key": KEY, "origin": W, "content-type": "application/json"}

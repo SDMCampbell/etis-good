@@ -12,14 +12,15 @@ over an hour old). To start each case from a clean slate
 this script deletes the stored answer from wrangler's local store and appends a comment to worker/apps.js so wrangler
 reloads it; it always puts worker/apps.js back as it was. Don't edit that file while it runs.
 """
-import atexit, json, signal, subprocess, sys, time, urllib.request, urllib.error
+import atexit, json, shutil, signal, subprocess, sys, time, urllib.request, urllib.error
 from pathlib import Path
 
 W = "http://127.0.0.1:8787"; F = "http://127.0.0.1:8898"
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "worker" / "apps.js"
-ORIG = SRC.read_text(encoding="utf-8"); N = [0]
-def restore(*_): SRC.write_text(ORIG, encoding="utf-8")
+ORIG = SRC.read_bytes(); N = [0]  # bytes, so Windows line endings never creep in
+NPX = shutil.which("npx") or "npx"  # npx.cmd on Windows
+def restore(*_): SRC.write_bytes(ORIG)
 atexit.register(restore)
 signal.signal(signal.SIGINT, lambda *_: sys.exit(1))
 
@@ -34,7 +35,7 @@ def fresh():
     """a new isolate with no stored answer: the stored copy is deleted from wrangler's local store, and a changed
     file makes wrangler reload the Worker (its memory goes)"""
     subprocess.run("npx wrangler kv key delete apps:stats --binding MADE --local", shell=True, cwd=ROOT, capture_output=True)
-    N[0] += 1; SRC.write_text(ORIG + "// test reload %d\n" % N[0], encoding="utf-8"); time.sleep(3.5)
+    N[0] += 1; SRC.write_bytes(ORIG + b"// test reload %d\n" % N[0]); time.sleep(3.5)
 def apps(): return req(W + "/api/apps")
 OK = [True]
 def check(label, cond, got):
@@ -84,8 +85,8 @@ try:
     # over an hour, the request waits for a fresh one
     def stored(age_min):
         old = {"at": NOW - int(age_min * 60000), "body": {"status": "ok", "at": 1, "apps": {"old.dooged.com": {"deploys": 1, "updated": 1}}}}
-        subprocess.run(["npx", "wrangler", "kv", "key", "put", "apps:stats", json.dumps(old), "--binding", "MADE", "--local"], cwd=ROOT, capture_output=True)
-        N[0] += 1; SRC.write_text(ORIG + "// test reload %d\n" % N[0], encoding="utf-8"); time.sleep(3.5)
+        subprocess.run([NPX, "wrangler", "kv", "key", "put", "apps:stats", json.dumps(old), "--binding", "MADE", "--local"], cwd=ROOT, capture_output=True)
+        N[0] += 1; SRC.write_bytes(ORIG + b"// test reload %d\n" % N[0]); time.sleep(3.5)
     fake(mode="ok", domains=DOMAINS, scripts=SCRIPTS, builds=BUILDS)
     stored(5); d = apps(); check("5-minute-old answer: kept, Cloudflare not asked", "old.dooged.com" in d.get("apps", {}) and not state()["calls"], [d, state()["calls"]])
     stored(30); d = apps(); time.sleep(1.5); d2 = apps()

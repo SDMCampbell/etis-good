@@ -13,6 +13,10 @@ python3 -m playwright install chromium
 
 If Playwright's own Chromium can't be installed, point `CHROMIUM` at any Chrome or Chromium binary instead.
 
+On Windows, use whichever Python you installed Playwright into for every command below (often `python`, not
+`python3`: `python3` and `py` can be a different install from the Microsoft Store), and a temp folder of your own
+in place of `/tmp/dry`. Everything else runs as written, in PowerShell or Git Bash.
+
 ## The page checks
 
 Start a plain local server from the repo folder (the pages are static; the tests stand in for the Worker):
