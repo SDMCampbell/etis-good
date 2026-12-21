@@ -36,7 +36,7 @@ handles a few routes; everything else is a file. Cloudflare serves `/page` for `
 | `/make/WORD`, `/made` | `assets/make.js`, `assets/make-kit.js`, `made.html`, `worker/maker.js`, `check.js`, `kit.js`, `plural.js`, `samples.js` | an AI draws one icon per word (once, kept in KV), and a swarm of it builds the résumé |
 | `/now`, `/listening` | `now.html`, `assets/now.js`, `assets/listening.js`, `listening.html`, `worker/listening.js` | what's playing on Sam's Spotify; "previous songs"; the corner chip; `/listening` is the owner's connect page |
 | `/slop-city` | `slop-city.html`, `assets/slop-city.js`, `worker/apps.js` | tiles linking to Sam's apps on subdomains (was `/other`; the Worker redirects), each with "Deploy N - X ago" from Cloudflare's records and a sort in the top line (last updated / most deploys / A to Z). The same apps are the home page's "slop city" group: change both |
-| games, music, misc | `fight_game.html`, `tower.html`, `music.html`, `band.html`, `amen.html`, `signs.html` | wars, bug hunt, visualizer, band, the Amen break, signs |
+| games, music, misc | `fight_game.html`, `tower.html`, `band.html`, `amen.html`, `signs.html` | wars, bug hunt, band, the Amen break, signs; music also has a Suno tile linking out to https://suno.com/@dooged |
 
 - **The swarm:** `assets/swarm-intro.js` is a vendored MIT library, heavily patched; every change is marked
   `etis-good patch`. `assets/swarm-page.js` is the set-up the home and résumé pages share (modes, toggles, idle,

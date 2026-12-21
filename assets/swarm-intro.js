@@ -21,7 +21,7 @@
    sealed(el) (an option) says a target can't be taken at all right now, e.g. a keep while its towers stand;
    form(points, team) flies a team into formation at those page points (topping it up with extra cursors in the
    team's colour, so a few survivors can still spell a word), and clear() removes every unit quietly,
-   puppet: true, for the music page: units (added with add()) do nothing on their own. order(agent, el) sends a free
+   puppet: true, for the bug hunt page: units (added with add()) do nothing on their own. order(agent, el) sends a free
    one to build that target (or, with "unbuild", take it apart); act(agent, fn) gives it any job; remove(agent) deletes one; otherwise the idle hook places it,
    and type: false (never type text in; just fade it in) or "all" (type every text element in, however long), and returning rework(el) from swarmIntro(): one cursor takes a built element apart (the build in reverse, from
    its bottom-right corner back to the top-left), then after a short pause another cursor builds it again.

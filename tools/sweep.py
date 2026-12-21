@@ -5,7 +5,7 @@ Then saves screenshots at 1440, 1024 and 390 to tools/out/ to look at.
   python3 tools/sweep.py                 every page below
   python3 tools/sweep.py home now        only those
 
-Pages: home (in each of its three styles), resume, now, slop-city, made, listening, signs, amen, music, band,
+Pages: home (in each of its three styles), resume, now, slop-city, made, listening, signs, amen, band,
 fight_game, tower. Needs the local server (see common.py).
 """
 import asyncio, sys
@@ -41,7 +41,7 @@ EXTRA = {
 
 PAGES = {   # name: (path, what /api/listening answers)
   "resume": ("/resume.html", None), "now": ("/now.html", T), "slop-city": ("/slop-city.html", None), "made": ("/made.html", None),
-  "listening": ("/listening.html", None), "signs": ("/signs.html", None), "amen": ("/amen.html", None), "music": ("/music.html", None),
+  "listening": ("/listening.html", None), "signs": ("/signs.html", None), "amen": ("/amen.html", None),
   "band": ("/band.html", None), "fight_game": ("/fight_game.html", None), "tower": ("/tower.html", None),
 }
 

@@ -13,6 +13,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   var GREEN = "#39FF7A", RED = "#FF5C70", BLUE = "#6FD6FF", GOLD = "#F5D547", VIOLET = "#C38BFF";
+  var SUNO = "#FF4929";   // Suno's sunset red-orange, for its tile only
   // Small original line drawings, 48 x 48, drawn in each page's colour (the last six are Slop City's, the page at /slop-city).
   var ICON = {
     resume: '<rect x="10" y="6" width="28" height="36" rx="2"/><path d="M16 15h16M16 22h16M16 29h10"/>',
@@ -22,8 +23,8 @@
     tower: '<ellipse cx="24" cy="27" rx="9" ry="12"/><path d="M24 15v24M15 22l-7-4M33 22l7-4M15 30H7M33 30h8M17 37l-6 5M31 37l6 5M19 12l-3-5M29 12l3-5"/>',
     now: '<rect x="6" y="6" width="24" height="24" rx="2"/><circle cx="18" cy="18" r="6"/><circle class="solid" cx="18" cy="18" r="1.5"/><path d="M6 38h36M6 43h20"/><path d="M36 10v14M41 14v10"/>',
     amen: '<path d="M6 30V18M12 38V10M18 28V20M24 42V6M30 31V17M36 36V12M42 28V20"/>',
-    music: '<circle cx="24" cy="24" r="8"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M37 11l-4 4M15 33l-4 4"/>',
     band: '<circle cx="12" cy="16" r="4"/><path d="M12 20v12M6 40l6-8 6 8"/><circle cx="36" cy="16" r="4"/><path d="M36 20v12M30 40l6-8 6 8"/><circle cx="24" cy="10" r="4"/><path d="M24 14v14M18 38l6-10 6 10"/>',
+    suno: '<path d="M10 30a14 14 0 0 1 28 0"/><path d="M4 30h40"/><path d="M24 8v5M11 14l3.5 3.5M37 14l-3.5 3.5M5 22h4M39 22h4"/><path d="M8 37q4-3 8 0t8 0t8 0t8 0M14 43q3-2 6 0t6 0t6 0"/>',
     signs: '<rect x="5" y="12" width="38" height="24" rx="2"/><path d="M12 19v10M12 19h5v10M23 19v10M29 19h6M32 19v10" stroke-dasharray="1 4"/>',
     board: '<rect x="4" y="8" width="40" height="32" rx="3"/><rect class="solid" x="9" y="14" width="8" height="5" rx="1"/><rect x="9" y="23" width="8" height="9" rx="1"/><rect x="20" y="14" width="8" height="9" rx="1"/><rect class="solid" x="20" y="27" width="8" height="5" rx="1"/><rect x="31" y="14" width="8" height="5" rx="1"/>',
     iai: '<path d="M14 27 C14 17 18.5 12 24 12 C29.5 12 34 17 34 27"/><path d="M19.5 14.5 Q18 20 18.5 27 M28.5 14.5 Q30 20 29.5 27" opacity=".6"/><path d="M24 15 Q16 12 12 3 M24 15 Q32 12 36 3"/><circle class="solid" cx="24" cy="15.5" r="2.3"/><path d="M9 27 H39"/><path d="M14 27 Q9 26 7 21 M34 27 Q39 26 41 21"/><path d="M11 27 Q8.5 32 6 38 M37 27 Q39.5 32 42 38"/><path d="M8.5 32.5 Q24 36 39.5 32.5 M6 38 Q24 42.5 42 38"/>',
@@ -49,9 +50,8 @@
     { k: "now", g: "music", c: BLUE, href: "now.html", path: "/now", name: "Now Playing", line: "What Sam is listening to right now, built by the swarm.", go: "open ↗" },
     { k: "amen", g: "music", c: BLUE, href: "amen.html", path: "/amen", name: "Amen", line: "The Amen break, sliced: chop it, reverse it, change its era.",
       long: "Four bars, thirty-two slices. Chop it, reverse it, or hear it the way each era cut it.", go: "open amen →", pan: "amen" },
-    { k: "music", g: "music", c: BLUE, href: "music.html", path: "/music", name: "Visualizer", line: "Drop in a track; each note sends a figure to play it.",
-      long: "Drop in a track, or play the demo beat. Each note sends one figure to play it.", go: "open the visualizer →", pan: "bars" },
     { k: "band", g: "music", c: BLUE, href: "band.html", path: "/band", name: "Band", line: "Spawn figures to make music: robots drum, ninjas take the lead.", go: "play ↗" },
+    { k: "suno", g: "music", c: SUNO, href: "https://suno.com/@dooged", path: "suno.com/@dooged", name: "Suno", line: "Cooking up copyright free music for games", go: "listen ↗" },
     { k: "signs", g: "misc", c: GOLD, href: "signs.html", path: "/signs", name: "Signs", line: "A clock, or your message, built by figures.", go: "open ↗" },
     { k: "board", g: "elsewhere", c: GREEN, href: "https://bigboardenergy.dooged.com/", path: "bigboardenergy.dooged.com", name: "Agent Board & Lounge", line: "A board and lounge for AI agents", go: "open ↗" },
     { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "Draw, cut, mow down enemies as a skilled samurai", go: "open ↗" },
@@ -80,9 +80,6 @@
       for (var k = 0; k < 24; k++) out += '<i style="left:' + Math.round(k < 12 ? 4 + rnd() * 34 : 60 + rnd() * 34) + "%;top:" + Math.round(6 + rnd() * 84) + "%;background:" + (k < 12 ? GREEN : RED) + '"></i>';
       return '<span class="p-field"><u></u>' + out + '</span><span class="p-cap">defenders · fortress · attackers</span>';
     },
-    bars: function () {
-      return '<span class="p-bars">' + [30, 55, 80, 45, 95, 60, 35, 70, 50, 88, 40, 65, 28, 75, 52, 90, 33, 58].map(function (h) { return '<i style="height:' + h + '%"></i>'; }).join("") + '</span><span class="p-cap">each note sends one figure to play it</span>';
-    }
   };
 
   var html = '<header class="intro"><h1>' + esc(R.name) + '</h1><p class="title">' + esc(R.title) + " · " + esc(R.location) + '</p><p class="summary">' + esc(R.summary) + " " + esc(R.tagline) + "</p></header>";

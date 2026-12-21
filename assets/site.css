@@ -188,9 +188,9 @@ html.samurai .iai-cut, .war .iai-cut { position: absolute; height: 3px; pointer-
 
 /* the page menu (assets/menu.js): "more" in the top right of every page, opening a list of the site's pages */
 .site-menu { position: relative; display: inline-block; margin-left: 12px; z-index: 2147483647; }
-.m-top .site-menu, .b-top .site-menu, .s-top .site-menu, .war-top .site-menu { margin-left: auto; }
+.b-top .site-menu, .s-top .site-menu, .war-top .site-menu { margin-left: auto; }
 /* the start screens on the music pages sit under the header, so the menu still works there */
-.m-top, .b-top, .a-top { z-index: 2147483647 !important; }
+.b-top, .a-top { z-index: 2147483647 !important; }
 .site-menu > summary { list-style: none; cursor: pointer; color: var(--link); white-space: nowrap; padding: 2px 4px; border-bottom: 1px dashed currentColor; user-select: none; }
 .site-menu summary::-webkit-details-marker { display: none; }
 .site-menu > summary::after { content: " ▾"; font-size: .85em; }

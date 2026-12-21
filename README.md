@@ -48,7 +48,7 @@ tools/                   local checks: width sweeps, the home page's style switc
 
 The front page (`/`, `index.html`) lists every page of the site, with the résumé first. The résumé itself is at `/resume` (`resume.html`); `/make/WORD` pages are the résumé too.
 
-**style**, at the top left, picks one of three layouts: **directory** (a listing, one row per page), **tiles** (a card per page, in its group) and **showcase** (a tall band with a picture for the résumé, make, amen, wars and the visualizer, and small cards for the rest, the other apps last under their own heading). The choice is remembered on that device; a link can set it with `#style=NAME`. It opens in tiles.
+**style**, at the top left, picks one of three layouts: **directory** (a listing, one row per page), **tiles** (a card per page, in its group) and **showcase** (a tall band with a picture for the résumé, make, amen and wars, and small cards for the rest, the other apps last under their own heading). The choice is remembered on that device; a link can set it with `#style=NAME`. It opens in tiles.
 
 All three are the same elements. `assets/home.js` writes each page as one `<a class="item">` holding every part any layout needs, and the stylesheet in `index.html` decides which parts show and where, from `html[data-style]`. Changing the layout therefore changes no content: every piece that is on screen before or after the change is held where it was, a free figure flies to its corner, and the two travel to its new place together. Pieces the swarm hasn't built yet aren't carried; they are built where they now belong when the visitor scrolls to them. With animation off, the layout just changes.
 
@@ -57,6 +57,7 @@ All three are the same elements. `assets/home.js` writes each page as one `<a cl
 - The "made already" line and the make picture show the number of words made and the latest few, read from `/api/made?sort=recent`.
 - The showcase's pictures are pictures: nothing in them plays.
 - To add a page or change the wording, edit `PAGES` in `assets/home.js`.
+- The last tile under music, **Suno**, links out to Sam's songs at https://suno.com/@dooged, in Suno's sunset red-orange (`#FF4929`), with an original drawing of a setting sun over sound waves.
 
 ## Listening
 
@@ -188,15 +189,6 @@ A separate page with no résumé content (`fight_game.html`), in the page menu. 
 - **Winning a round**: take the enemy keep. A keep is sealed (double outline) while its side holds at least two of its four towers, and fortress pieces are armoured: a tower takes 2 teardowns, a keep 4 (pips in the corner; cracks show the damage). When a keep falls, the loser's units are deleted one by one and its panels glitch and collapse; the winner's swarm flies into formation and spells out **GREEN WINS** / **RED WINS** across the field (its survivors, topped up with extra cursors in its colour); then both fortresses rise again from the keeps outwards and the next round starts. The header keeps the round score. In auto battle, rounds run about 30-60 seconds.
 - **How it fits together**: the library's `add({team, kind})` spawns a unit at any time; each mode script can be scoped to its own kind (`samuraiMode({ scoped: true })`, keyed on the cursor's `data-kind`), and every mode rule in `site.css` has a per-unit twin keyed on `data-kind` / `data-side`, so all the figures share one page in team colours.
 
-## Swarm Music (`/music`)
-
-A music visualizer played by the swarm (`music.html`), in the page menu.
-
-- **Sound sources**: a built-in demo beat (a 16-bar loop synthesised in the page with Web Audio, so there's nothing to download or license), your own audio file (drag it anywhere onto the page, or use "choose a file"; it's played locally and never uploaded), or the microphone (analysed but not played back). Sound only starts after a click, as browsers require.
-- **One note, one figure**: 16 units as puppets (the library's `puppet` option). Every note or beat (a third of the spectrum suddenly jumping against its own recent average, read every frame from an `AnalyserNode`) sends one free unit to that sound's place on the stage (column: its pitch, bass on the left; height: how loud) to do its build action there in that part's colour (green bass, gold mids, cyan treble); the note it leaves glows, then fades. Otherwise they wait where they last played, in their idle poses.
-- **Layouts** (header buttons, remembered, or `?layout=circle`): **blocks** (above) or **circle**: the swarm stands in one big ring round the middle, each figure owning a slice of the sound (bass on the left, going clockwise over the top to treble). A note in its slice sends that figure (or a free neighbour) a short way outward to play it, nearer for a soft note and further out for a loud one; then it goes back to its place in the ring. The ring turns all the time, clockwise, slowly in silence and faster as the music's pace picks up; notes are played outward from wherever the figure is at that moment. The ring's motion is set directly every frame (the library's own moves ease in and out, so a chain of short ones stuttered); a figure coming back from a note eases in at a capped speed and rejoins it.
-- **The pace**: notes per second over the last 4 seconds sets how fast the units move and act (0.45x to 3x) and how long notes glow. A slow song has them trickle over one at a time (picked from the few nearest); a fast one sends the very nearest, racing. A wall of sound with no clear notes still sends someone every 1.5 s. The swarm can be a mix or all one kind.
-
 ## Swarm Band (`/band`)
 
 Make music by spawning the swarm (`band.html`), in the page menu as "band".
@@ -229,7 +221,7 @@ A sign written by the swarm (`signs.html`; `/other` was once its address, and an
 - **Style: trace**: the "style" button switches from pixels to trace, where the swarm *is* the writing. Every stroke of every letter gets one to three figures (all one kind per letter, more on longer strokes) that run along it non-stop, round a loop or there and back, leaving a fading light trail, so the letter stays drawn while they move. When the text changes, figures on unchanged letters keep running; the rest walk to their new strokes, extras fade out and new ones run in. It's saved for next time and goes in the link as `?style=trace` (e.g. `/signs?say=HI&style=trace`).
 - With reduced motion (and no "play it anyway" choice saved from the résumé page), the sign just shows the text, with a "play it anyway" button to bring the swarm in. The music pages follow the same saved choice for their backgrounds.
 
-**Page menu**: every page has a "more" dropdown in its top right (`assets/menu.js`): résumé, then three groups, each a submenu: **games** (wars = `/fight_game`, tower), **music** (visualizer = `/music`, amen, band) and **misc** (signs); then **slop city** (`/slop-city`), a link of its own. On a wide screen with a mouse a submenu opens to the side as you point at it (or on a click); on a phone it opens in place, and the current page's group starts open. Esc closes a submenu, then the menu.
+**Page menu**: every page has a "more" dropdown in its top right (`assets/menu.js`): résumé, then three groups, each a submenu: **games** (wars = `/fight_game`, tower), **music** (now playing, amen, band) and **misc** (signs); then **slop city** (`/slop-city`), a link of its own. On a wide screen with a mouse a submenu opens to the side as you point at it (or on a click); on a phone it opens in place, and the current page's group starts open. Esc closes a submenu, then the menu.
 
 ## Slop City (`/slop-city`)
 
@@ -247,4 +239,4 @@ A sign written by the swarm (`signs.html`; `/other` was once its address, and an
 - **ninja**: blinks in puffs of smoke from spot to spot near where you put it (leaning towards the closest bug), and flies at bugs with a **serpent kick**: airborne, leg driven out straight, it leaps through the bug and lands past it (two points); the bug is booted away spinning.
 - **cursor**: never stops: patrols the whole screen, heading for a bug no other cursor is after (or wandering when there's none), dashing in to click it (a ripple); the bug is squashed flat.
 
-Bugs come in waves that grow and speed up: plain bugs (NullPointer, OffByOne, Typo, 404, NaN), fast zig-zagging glitches (RaceCondition, Flaky), Heisenbugs that jump somewhere else now and then so attacks aimed at them can miss, and slow, tough Memory Leaks that leave a trail. A bug that reaches the core costs integrity; at 0 it's a kernel panic and the core reboots a couple of waves back. "Release bugs" throws in a handful at once. Built on the library's puppet mode, with `act(agent, fn)` for the cursor's dash and the samurai's dash-through (the cursors' patrol is drawn every frame, like the music page's ring); the ninja's kick is a pose any page can call with `data-kick` (until when).
+Bugs come in waves that grow and speed up: plain bugs (NullPointer, OffByOne, Typo, 404, NaN), fast zig-zagging glitches (RaceCondition, Flaky), Heisenbugs that jump somewhere else now and then so attacks aimed at them can miss, and slow, tough Memory Leaks that leave a trail. A bug that reaches the core costs integrity; at 0 it's a kernel panic and the core reboots a couple of waves back. "Release bugs" throws in a handful at once. Built on the library's puppet mode, with `act(agent, fn)` for the cursor's dash and the samurai's dash-through (the cursors' patrol is drawn every frame); the ninja's kick is a pose any page can call with `data-kick` (until when).
