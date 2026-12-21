@@ -37,11 +37,11 @@
   // The groups, in order, and the pages. k: its name here; href: where it goes; path: its address as the directory
   // shows it; line: the short description; long: the showcase's longer one (pages with a "pan" get a band there);
   // go: the label on its button.
-  var GROUPS = [["start", "start here"], ["make", "make"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "slop city", "all in progress"]];      // (a third entry: a note beside the heading)
+  var GROUPS = [["make", "make"], ["start", "start here"], ["games", "games"], ["music", "music"], ["misc", "misc"], ["elsewhere", "slop city", "all in progress"]];      // (a third entry: a note beside the heading)
   var PAGES = [
-    { k: "resume", g: "start", c: GREEN, feat: true, href: "resume.html", path: "/resume", name: "Résumé", line: "Experience, skills and how to reach me.",
+    { k: "resume", g: "start", c: GREEN, href: "resume.html", path: "/resume", name: "Résumé", line: "Experience, skills and how to reach me.",
       long: "Experience, skills and how to reach me, built in front of you by cursors, samurai, robots, wizards or ninjas.", go: "read the résumé →", pan: "resume" },
-    { k: "make", g: "make", c: GREEN, href: "resume.html#make", path: "/make", name: "Make", line: "Type one word. An AI draws it, and a swarm of it builds the page.",
+    { k: "make", g: "make", c: GREEN, feat: true, href: "resume.html#make", path: "/make", name: "Make", line: "Type one word. An AI draws it, and a swarm of it builds the page.",
       long: "Type one word. An AI draws it and picks how it moves and attacks, and a swarm of it builds the page.", go: "make one →", pan: "make" },
     { k: "made", g: "make", c: GREEN, href: "made.html", path: "/made", name: "Made already", line: "Every word made so far.", go: "see them ↗" },
     { k: "wars", g: "games", c: RED, href: "fight_game.html", path: "/fight_game", name: "Wars", line: "An auto-battler: two swarms fight over a fortress.",
@@ -82,7 +82,7 @@
     },
   };
 
-  var html = '<header class="intro"><h1>' + esc(R.name) + '</h1><p class="title">' + esc(R.title) + " · " + esc(R.location) + '</p><p class="summary">' + esc(R.summary) + " " + esc(R.tagline) + "</p></header>";
+  var html = '<header class="intro"><h1>' + esc(R.name) + '</h1><p class="title">' + esc(R.title) + " · " + esc(R.location) + '</p><p class="summary">' + esc(R.summary) + " " + esc(R.tagline) + ' <a class="slop-link" href="slop-city.html">Slop City</a></p></header>';
   var band = 0;
   GROUPS.forEach(function (g) {
     html += '<section class="grp" data-g="' + g[0] + '"><h2><span class="g-name">' + esc(g[1]) + "</span>" + (g[2] ? ' <span class="g-note">· ' + esc(g[2]) + "</span>" : "") + "</h2>";

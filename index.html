@@ -28,6 +28,10 @@
     .home .item:hover .i-name, .home .item:focus-visible .i-name { color: var(--accent); }
     .home .grp[data-g="start"] h2 { display: none; }
     .home > header { margin-bottom: 28px; }
+    /* the way to Slop City, at the end of the description: a solid button, so it isn't missed */
+    .slop-link { display: inline-block; margin-left: 4px; padding: 3px 12px; font-weight: 700; color: var(--bg); background: var(--accent); border-radius: 3px; text-decoration: none; white-space: nowrap; }
+    .slop-link::after { content: " \2192"; }
+    .slop-link:hover, .slop-link:focus-visible { color: var(--bg); background: var(--hi); }
     .i-icon { flex: none; width: 44px; height: 44px; fill: none; stroke: var(--tile); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .i-icon .solid { fill: var(--tile); }
     .i-name { color: var(--hi); }
@@ -71,12 +75,19 @@
     [data-style="tiles"] .i-name { font-size: 17px; }
     [data-style="tiles"] .i-line { color: var(--dim); font-size: 13px; }
     [data-style="tiles"] .i-go { margin-top: 6px; padding: 2px 12px; font-size: 11px; color: var(--tile); border: 1px solid color-mix(in srgb, var(--tile) 50%, transparent); border-radius: 3px; }
-    [data-style="tiles"] .item.feat { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 24px; padding: 28px; border-color: var(--accent); background: rgb(57 255 122 / .06); }
+    [data-style="tiles"] .item.feat { flex: 2 1 520px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 24px; padding: 28px; border-color: var(--accent); background: rgb(57 255 122 / .06); }
     [data-style="tiles"] .feat .i-icon { width: 64px; height: 64px; }
     [data-style="tiles"] .feat .i-body { flex: 1 1 240px; }
     [data-style="tiles"] .feat .i-name { font-size: 30px; line-height: 1.15; }
     [data-style="tiles"] .feat .i-line { font-size: 15px; }
     [data-style="tiles"] .feat .i-go { padding: 8px 18px; font-size: 15px; font-weight: 700; color: var(--bg); background: var(--accent); border: 0; }
+
+    [data-style="tiles"] .item[data-k="made"] { justify-content: center; border-color: var(--accent); }
+
+    /* the résumé, one step down: a low strip, its button at the far end */
+    [data-style="tiles"] .item[data-k="resume"] { flex-direction: row; align-items: center; gap: 18px; padding: 16px 20px; }
+    [data-style="tiles"] .item[data-k="resume"] .i-body { flex: 1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 18px; }
+    [data-style="tiles"] .item[data-k="resume"] .i-go { margin-top: 0; }
 
     /* ---- showcase: a tall band, with a picture, for each main page; small cards for the rest ---- */
     [data-style="showcase"] .home { display: flex; flex-wrap: wrap; gap: 16px; max-width: 1032px; }
@@ -103,6 +114,7 @@
     [data-style="showcase"] .item:not(.has-pan) :is(.i-name, .i-line) { display: block; }
     [data-style="showcase"] .item:not(.has-pan) .i-line { color: var(--dim); font-size: 13px; }
     [data-style="showcase"] .item:not(.has-pan) .i-go { display: none; }
+    [data-style="showcase"] .item[data-k="made"] { order: 0; flex: 0 0 100%; margin-bottom: 24px; border-color: var(--accent); }
     [data-style="showcase"] .home > footer { order: 4; flex: 0 0 100%; }
     /* the showcase's pictures */
     .i-pan > span { display: block; }
