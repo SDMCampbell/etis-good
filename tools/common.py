@@ -46,14 +46,15 @@ RECENT = {"status": "ok", "tracks": [track(1, "Earlier Song", ["Artist A"], 3), 
           track(3, "A very long song title that goes on and on well past where a row can hold it (Extended Mix)", ["One", "Two", "Three"], 15),
           {"veiled": True, "at": NOW_MS - 30 * 60000}] + [track(10 + i, "Song %d" % i, ["Band %d" % i], 60 * (i + 1)) for i in range(8)]}
 
-# what /api/apps answers (Slop City's deploy counts): made-up numbers for the six apps
+# what /api/apps answers (Slop City's deploy counts): made-up numbers for the seven apps
 APPS = {"status": "ok", "at": NOW_MS, "apps": {
     "bigboardenergy.dooged.com": {"deploys": 41, "updated": NOW_MS - 3 * 3600000},
     "iai.dooged.com": {"deploys": 8, "updated": NOW_MS - 3 * 86400000},
     "slicedup.dooged.com": {"deploys": 7, "updated": NOW_MS - 30 * 3600000},
     "mjs.dooged.com": {"deploys": None, "updated": NOW_MS - 20 * 60000},
     "fishin.dooged.com": {"deploys": 75, "updated": NOW_MS - 4 * 86400000},
-    "snapling.dooged.com": {"deploys": 1, "updated": NOW_MS - 26 * 86400000}}}
+    "snapling.dooged.com": {"deploys": 1, "updated": NOW_MS - 26 * 86400000},
+    "faurmin.dooged.com": {"deploys": 2, "updated": NOW_MS - 40 * 86400000}}}
 
 # Spotify's iframe API, stubbed: createController swaps the slot for an empty iframe; window.__stub.emit(name, data)
 # fires player events ("playback_update" with {isPaused, position, duration}) for tests.

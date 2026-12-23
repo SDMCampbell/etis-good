@@ -12,9 +12,9 @@
   var R = window.RESUME, el = document.getElementById("content");
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-  var GREEN = "#39FF7A", RED = "#FF5C70", BLUE = "#6FD6FF", GOLD = "#F5D547", VIOLET = "#C38BFF";
+  var GREEN = "#39FF7A", RED = "#FF5C70", BLUE = "#6FD6FF", GOLD = "#F5D547", VIOLET = "#C38BFF", WHEAT = "#D9A066";
   var SUNO = "#FF4929";   // Suno's sunset red-orange, for its tile only
-  // Small original line drawings, 48 x 48, drawn in each page's colour (the last six are Slop City's, the page at /slop-city).
+  // Small original line drawings, 48 x 48, drawn in each page's colour (the last seven are Slop City's, the page at /slop-city).
   var ICON = {
     resume: '<rect x="10" y="6" width="28" height="36" rx="2"/><path d="M16 15h16M16 22h16M16 29h10"/>',
     make: '<path d="M8 36h32M14 30V14h8a5 5 0 0 1 0 10h-8M30 12v6M27 15h6M36 22v4M34 24h4"/>',
@@ -31,7 +31,8 @@
     slice: '<path d="M6 42 L14 34" stroke-width="3.4"/><path d="M10.5 30.5 L17.5 37.5" stroke-width="2.6"/><path d="M15 33 Q30 24 43 5 Q33 21 17.5 35.5"/><path d="M9 17 Q20 6 34 9" stroke-dasharray="1 5" opacity=".7"/>',
     mjs: '<path d="M12 18 L18 10 H30 L36 18 V32 L30 40 H18 L12 32 Z"/><path class="solid" d="M16 21 H32 L29 27 H19 Z"/><path d="M24 10 V4 M12 22 H8 V29 H12 M36 22 H40 V29 H36 M21 34 H27"/>',
     fishin: '<path d="M5 43 L10.5 37.5" stroke-width="3.4"/><path d="M10.5 37.5 L37 6"/><circle cx="13.5" cy="39.5" r="3.2"/><path d="M13.5 39.5 L16.5 41.5"/><path d="M37 6 Q41 15 40 27"/><circle class="solid" cx="40" cy="29" r="2.3"/><path d="M40 31.5 V37 Q40 40.5 37 40 Q35.5 39.5 36 38"/><path d="M28 33 Q32 31 36 33 M44 33 Q46 32 47 33" stroke-dasharray="1 4" opacity=".7"/>',
-    snapling: '<path d="M4 14 V4 H14 M34 4 H44 V14 M44 34 V44 H34 M14 44 H4 V34"/><path d="M10 11 H38" stroke-dasharray="2 3" opacity=".7"/><path d="M17.5 23.5 L15.5 16 L21 20.5 M30.5 23.5 L32.5 16 L27 20.5"/><ellipse cx="24" cy="29" rx="9.5" ry="8.5"/><circle class="solid" cx="20.5" cy="28" r="1.7"/><circle class="solid" cx="27.5" cy="28" r="1.7"/><path d="M21.5 32.5 Q24 34.5 26.5 32.5"/><path d="M19.5 37 V40 M28.5 37 V40"/>'
+    snapling: '<path d="M4 14 V4 H14 M34 4 H44 V14 M44 34 V44 H34 M14 44 H4 V34"/><path d="M10 11 H38" stroke-dasharray="2 3" opacity=".7"/><path d="M17.5 23.5 L15.5 16 L21 20.5 M30.5 23.5 L32.5 16 L27 20.5"/><ellipse cx="24" cy="29" rx="9.5" ry="8.5"/><circle class="solid" cx="20.5" cy="28" r="1.7"/><circle class="solid" cx="27.5" cy="28" r="1.7"/><path d="M21.5 32.5 Q24 34.5 26.5 32.5"/><path d="M19.5 37 V40 M28.5 37 V40"/>',
+    faurmin: '<path d="M14 21V8h12v14M26 18h16v10M35 18v-8"/><circle cx="18" cy="29" r="9"/><circle class="solid" cx="18" cy="29" r="2.5"/><circle cx="38" cy="33" r="5"/><path d="M9 29H6L3 39h5"/><path d="M3 42h42"/><path d="M6 46h36" stroke-dasharray="3 5" opacity=".7"/>'
   };
 
   // The groups, in order, and the pages. k: its name here; href: where it goes; path: its address as the directory
@@ -58,7 +59,8 @@
     { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "Precision slicing mobile game", go: "open ↗" },
     { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Desktop Mech Game", line: "Anime/Mech (Animech?) Browser Game in Three.js, desktop only for now", go: "open ↗" },
     { k: "fishin", g: "elsewhere", c: BLUE, href: "https://fishin.dooged.com/", path: "fishin.dooged.com", name: "Mobile Fishin", line: "Reel Trouble - a fishing simulator", go: "open ↗" },
-    { k: "snapling", g: "elsewhere", c: VIOLET, href: "https://snapling.dooged.com/", path: "snapling.dooged.com", name: "Snapling", line: "Scan something, create a snapling, beat the snot out of it", go: "open ↗" }
+    { k: "snapling", g: "elsewhere", c: VIOLET, href: "https://snapling.dooged.com/", path: "snapling.dooged.com", name: "Snapling", line: "Scan something, create a snapling, beat the snot out of it", go: "open ↗" },
+    { k: "faurmin", g: "elsewhere", c: WHEAT, href: "https://faurmin.dooged.com/", path: "faurmin.dooged.com", name: "Faurmin", line: "Satisfying plowing simulator ;)", go: "open ↗" }
   ];
 
   // The showcase's pictures. They are pictures, not the pages themselves: nothing in them plays or moves the swarm.
