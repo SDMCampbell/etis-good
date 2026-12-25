@@ -55,9 +55,9 @@
     { k: "suno", g: "music", c: SUNO, href: "https://suno.com/@dooged", path: "suno.com/@dooged", name: "Suno", line: "Cooking up copyright free music for games", go: "listen ↗" },
     { k: "signs", g: "misc", c: GOLD, href: "signs.html", path: "/signs", name: "Signs", line: "A clock, or your message, built by figures.", go: "open ↗" },
     { k: "board", g: "elsewhere", c: GREEN, href: "https://bigboardenergy.dooged.com/", path: "bigboardenergy.dooged.com", name: "Agent Board & Lounge", line: "A board and lounge for AI agents", go: "open ↗" },
-    { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Mobile Samurai", line: "Draw, cut, mow down enemies as a skilled samurai", go: "open ↗" },
-    { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Mobile Slice", line: "Precision slicing mobile game", go: "open ↗" },
-    { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Desktop Mech Game", line: "Anime/Mech (Animech?) Browser Game in Three.js, desktop only for now", go: "open ↗" },
+    { k: "iai", g: "elsewhere", c: RED, href: "https://iai.dooged.com/", path: "iai.dooged.com", name: "Samurai", line: "Draw, cut, mow down enemies as a skilled samurai", go: "open ↗" },
+    { k: "slice", g: "elsewhere", c: GOLD, href: "https://slicedup.dooged.com/", path: "slicedup.dooged.com", name: "Slice", line: "Precision slicing game", go: "open ↗" },
+    { k: "mjs", g: "elsewhere", c: BLUE, href: "https://mjs.dooged.com/", path: "mjs.dooged.com", name: "Mech Game", line: "Anime/Mech (Animech?) Browser Game in Three.js", go: "open ↗" },
     { k: "fishin", g: "elsewhere", c: BLUE, href: "https://fishin.dooged.com/", path: "fishin.dooged.com", name: "Mobile Fishin", line: "Reel Trouble - a fishing simulator", go: "open ↗" },
     { k: "snapling", g: "elsewhere", c: VIOLET, href: "https://snapling.dooged.com/", path: "snapling.dooged.com", name: "Snapling", line: "Scan something, create a snapling, beat the snot out of it", go: "open ↗" },
     { k: "faurmin", g: "elsewhere", c: WHEAT, href: "https://faurmin.dooged.com/", path: "faurmin.dooged.com", name: "Faurmin", line: "Satisfying plowing simulator ;)", go: "open ↗" }
