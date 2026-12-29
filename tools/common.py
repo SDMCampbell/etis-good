@@ -46,7 +46,7 @@ RECENT = {"status": "ok", "tracks": [track(1, "Earlier Song", ["Artist A"], 3), 
           track(3, "A very long song title that goes on and on well past where a row can hold it (Extended Mix)", ["One", "Two", "Three"], 15),
           {"veiled": True, "at": NOW_MS - 30 * 60000}] + [track(10 + i, "Song %d" % i, ["Band %d" % i], 60 * (i + 1)) for i in range(8)]}
 
-# what /api/apps answers (Slop City's deploy counts): made-up numbers for the seven apps
+# what /api/apps answers (Slop City's deploy counts): made-up numbers for apps in assets/apps.js (one with no numbers here just shows no line)
 APPS = {"status": "ok", "at": NOW_MS, "apps": {
     "bigboardenergy.dooged.com": {"deploys": 41, "updated": NOW_MS - 3 * 3600000},
     "iai.dooged.com": {"deploys": 8, "updated": NOW_MS - 3 * 86400000},
