@@ -280,13 +280,9 @@
     for (var k = 0; k <= 24; k++) { var x = x1 + (x2 - x1) * k / 24, y = y1 + (y2 - y1) * k / 24; if (x > z.L && x < z.R && y > z.T && y < z.B) return true; }
     return false;
   }
-  function now_(a) {                                          // where a figure is this moment (it may be mid-move)
-    var m = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform); if (!m) return [a.x, a.y];
-    m = m[1].split(","); return [+m[4], +m[5]];
-  }
   function corner(a, x, y) {                                  // the corner to go by, or null if the way is clear
-    var z = zone(); if (!z || a.x == null) return null;
-    var at = now_(a), ax = at[0], ay = at[1];
+    var z = zone(); if (!z) return null;
+    var at = a.at(), ax = at[0], ay = at[1];
     if (!crosses(ax, ay, x, y, z)) return null;
     var best = null, bd = 1e9;
     [[z.L - 6, z.T - 6], [z.R + 6, z.T - 6], [z.R + 6, z.B + 6], [z.L - 6, z.B + 6]].forEach(function (c) {

@@ -51,7 +51,8 @@ handles a few routes; everything else is a file. Cloudflare serves `/page` for `
 
 - The swarm only builds elements that are visible when it starts; an element added later just appears. A page
   with nothing to build needs a target (pages use a 2px `#dummy .tgt`), or the swarm ends at once.
-- In an idle hook, `a.x`/`a.y` is where the figure is going, not where it is: read its transform for that.
+- A figure has a `goal` (`a.goal.x`/`.y`, where it was last sent) and a place (`a.at()` gives `[x, y]`, where it is
+  this moment, mid-move or not). To move one frame by frame, use `a.place(x, y)`; don't write its transform.
 - Spotify's rules: show cover art whole (no cropping, overlays, animation, or figures drawn over it), link
   metadata back to Spotify, show Spotify's logo or icon with its content.
 - `/amen` has no swarm, on purpose. Its recording comes from a sample pack whose licence Sam has accepted; don't

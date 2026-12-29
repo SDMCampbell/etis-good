@@ -153,16 +153,12 @@
     function mine(c) { return !SEL || !!(c && c.matches && c.matches(SEL)); }
     var root = document.documentElement; if (!SEL) root.classList.add("samurai");
     var sprites = new Map(), raf = 0, last = performance.now();
-    function posOf(c) {
-      var m = getComputedStyle(c).transform, v = /matrix\(([^)]+)\)/.exec(m);
-      if (!v) return null; v = v[1].split(","); return [+v[4], +v[5]];
-    }
     function tick(now) {
       raf = 0;
       var dt = Math.max(1, now - last); last = now;
       document.querySelectorAll(SEL || ".swarm-intro-cursor").forEach(function (c) {
         var s = sprites.get(c); if (!s) { s = makeSprite(c); sprites.set(c, s); }
-        var p = posOf(c); if (!p) return;
+        var p = window.swarmIntro.at(c); if (!p) return;
         if (s.x !== null) {
           var vx = (p[0] - s.x) / dt, vy = (p[1] - s.y) / dt;
           if (Math.hypot(p[0] - s.x, p[1] - s.y) > 60 && dt < 120) vx = vy = s.vx = s.vy = 0;   // moved in an instant (an iaijutsu dash): not running

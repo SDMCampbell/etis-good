@@ -167,7 +167,7 @@
         revealPause: function (a) { return a.kind === "samurai" ? 260 : 0; },
         // nothing to fix: line up under the sign and rest (each mode's idle pose)
         idle: function (a, now) {
-          if (tracing) { a.ride = true; return { x: a.x, y: a.y, ms: 0, wait: 150 }; }   // tracing: moved every frame by traceFrame()
+          if (tracing) { a.ride = true; return { x: a.goal.x, y: a.goal.y, ms: 0, wait: 150 }; }   // tracing: moved every frame by traceFrame()
           var b = board.getBoundingClientRect();
           a.el.dataset.rest = now; a.el.dataset.face = a.n < N / 2 ? 1 : -1;
           return { x: b.left + (a.n + .5) / N * b.width, y: Math.min(innerHeight - 14, b.bottom + (a.n % 2 ? 44 : 70)), ms: 500, wait: 160 };
@@ -188,9 +188,8 @@
         var b = board.getBoundingClientRect(), cw = b.width / COLS, ch = b.height / ROWS;
         free.forEach(function (a) {
           if (!todo.length) return;
-          var m = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform), p = m ? m[1].split(",") : [0, 0, 0, 0, a.x, a.y];
-          var best = 0, bd = 1e9;
-          for (var i = 0; i < todo.length; i++) { var d = todo[i], dist = Math.hypot(b.left + d._c * cw - p[4], b.top + d._r * ch - p[5]); if (dist < bd) { bd = dist; best = i; } }
+          var p = a.at(), best = 0, bd = 1e9;
+          for (var i = 0; i < todo.length; i++) { var d = todo[i], dist = Math.hypot(b.left + d._c * cw - p[0], b.top + d._r * ch - p[1]); if (dist < bd) { bd = dist; best = i; } }
           var dot = todo.splice(best, 1)[0];
           if (swarm.order(a, dot, want[dot._r][dot._c] ? "build" : "unbuild")) dot._busy = now + 6000;
         });
@@ -221,16 +220,16 @@
         });
         return out;
       }
-      function nearest(list, x, y) { var best = -1, bd = 1e9; list.forEach(function (a, i) { var d = Math.hypot(a.x - x, a.y - y); if (d < bd) { bd = d; best = i; } }); return best; }
+      function nearest(list, spots, x, y) { var best = -1, bd = 1e9; list.forEach(function (a, i) { var p = spots.get(a), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } }); return best; }
       function retarget(t) {
         var b = board.getBoundingClientRect(), cw = b.width / COLS, ch = b.height / ROWS;
         slots = slotsFor(t); if (slots.length > 90) slots = slots.filter(function (s) { return s.key.slice(-2) === "|0"; });
-        var units = swarm.units(), byKey = {}, need = [];
+        var units = swarm.units(), byKey = {}, need = [], spots = new Map(units.map(function (a) { return [a, a.at()]; }));     // (where each is now, read once)
         units.forEach(function (a) { if (a.slot) byKey[a.slot.key] = a; });
         var free = units.filter(function (a) { return !a.slot || !slots.some(function (s) { return s.key === a.slot.key && s.kind === a.kind; }); });
         slots.forEach(function (s) { var a = byKey[s.key]; if (a && a.kind === s.kind) a.slot = s; else need.push(s); });
         need.forEach(function (s) {
-          var p0 = along(s.pts, 0), x = b.left + p0[0] * cw, y = b.top + p0[1] * ch, same = free.filter(function (a) { return a.kind === s.kind; }), i = nearest(same, x, y), a;
+          var p0 = along(s.pts, 0), x = b.left + p0[0] * cw, y = b.top + p0[1] * ch, same = free.filter(function (a) { return a.kind === s.kind; }), i = nearest(same, spots, x, y), a;
           if (i >= 0) { a = same[i]; free.splice(free.indexOf(a), 1); }
           else a = swarm.add({ kind: s.kind, team: "g", x: Math.random() < .5 ? -24 : innerWidth + 24, y: Math.random() * innerHeight });
           if (!a) return;
@@ -257,13 +256,12 @@
         swarm.units().forEach(function (a) {
           var s = a.slot; if (!s || a.working || a.job || !a.ride) return;
           var d = (((sec / s.period + s.off) % 1) + 1) % 1 * s.loop; if (!s.closed && d > s.L) d = 2 * s.L - d;
-          var p = along(s.pts, d), x = b.left + p[0] * cw, y = b.top + p[1] * ch, dx = x - a.x, dy = y - a.y, dist = Math.hypot(dx, dy), max = 900 * dt;
+          var p = along(s.pts, d), x = b.left + p[0] * cw, y = b.top + p[1] * ch, at = a.goal, dx = x - at.x, dy = y - at.y, dist = Math.hypot(dx, dy), max = 900 * dt;
           if (dist > 60) a.locked = false;
-          if (!a.locked && dist > Math.max(3, max)) { a.x += dx / dist * max; a.y += dy / dist * max; }
-          else { a.x = x; a.y = y; a.locked = true; }
-          a.el.style.transition = "none"; a.el.style.transform = "translate(" + a.x.toFixed(1) + "px, " + a.y.toFixed(1) + "px)";
+          if (!a.locked && dist > Math.max(3, max)) a.place(at.x + dx / dist * max, at.y + dy / dist * max);
+          else { a.place(x, y); a.locked = true; }
           var tr = a.trail || (a.trail = []);
-          if (a.locked) { var l = tr[tr.length - 1]; if (!l || Math.hypot(l[0] - a.x, l[1] - a.y) > 3) tr.push([a.x, a.y, now]); else l[2] = now; }
+          if (a.locked) { var l = tr[tr.length - 1]; if (!l || Math.hypot(l[0] - at.x, l[1] - at.y) > 3) tr.push([at.x, at.y, now]); else l[2] = now; }
           else tr.length = 0;
           while (tr.length && now - tr[0][2] > s.life * 1000) tr.shift();
           var col = s.line ? "255, 226, 122" : "57, 255, 122", w = Math.max(3, Math.min(cw, ch) * .55);

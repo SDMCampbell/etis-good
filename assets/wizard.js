@@ -116,16 +116,12 @@
     function mine(c) { return !SEL || !!(c && c.matches && c.matches(SEL)); }
     var root = document.documentElement; if (!SEL) root.classList.add("wizard");
     var sprites = new Map(), raf = 0, last = performance.now();
-    function posOf(c) {
-      var v = /matrix\(([^)]+)\)/.exec(getComputedStyle(c).transform);
-      if (!v) return null; v = v[1].split(","); return [+v[4], +v[5]];
-    }
     function tick(now) {
       raf = 0;
       var dt = Math.max(1, now - last); last = now;
       document.querySelectorAll(SEL || ".swarm-intro-cursor").forEach(function (c) {
         var s = sprites.get(c); if (!s) { s = makeSprite(c); sprites.set(c, s); }
-        var p = posOf(c); if (!p) return;
+        var p = window.swarmIntro.at(c); if (!p) return;
         if (s.x !== null) {
           var vx = (p[0] - s.x) / dt, vy = (p[1] - s.y) / dt;
           s.vx += (vx - s.vx) * .3; s.vy += (vy - s.vy) * .3;

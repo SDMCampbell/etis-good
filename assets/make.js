@@ -138,17 +138,13 @@
     var icon = clean(raw);
     var root = document.documentElement; root.classList.add("make"); root.style.setProperty("--made", icon.color);
     var template = drawIcon(icon), sprites = new Map(), raf = 0, last = performance.now();
-    function posOf(c) {
-      var v = /matrix\(([^)]+)\)/.exec(getComputedStyle(c).transform);
-      if (!v) return null; v = v[1].split(","); return [+v[4], +v[5]];
-    }
     function tick(now) {
       raf = 0;
       var dt = Math.max(1, now - last); last = now;
       document.querySelectorAll(".swarm-intro-cursor").forEach(function (c) {
         var s = sprites.get(c);
         if (!s) { s = { svg: template.cloneNode(true), x: null, y: null, vx: 0, vy: 0, face: 1, dist: 0, turn: 0, seed: Math.random() * 6.28, work: 0 }; c.appendChild(s.svg); sprites.set(c, s); }
-        var p = posOf(c); if (!p) return;
+        var p = window.swarmIntro.at(c); if (!p) return;
         if (s.x !== null) {
           var dx = p[0] - s.x, dy = p[1] - s.y;
           s.vx += (dx / dt - s.vx) * .35; s.vy += (dy / dt - s.vy) * .35;

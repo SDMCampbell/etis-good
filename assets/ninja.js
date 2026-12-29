@@ -101,17 +101,13 @@
     function mine(c) { return !SEL || !!(c && c.matches && c.matches(SEL)); }
     var root = document.documentElement; if (!SEL) root.classList.add("ninja");
     var sprites = new Map(), raf = 0, last = performance.now();
-    function posOf(c) {
-      var v = /matrix\(([^)]+)\)/.exec(getComputedStyle(c).transform);
-      if (!v) return null; v = v[1].split(","); return [+v[4], +v[5]];
-    }
     function world() { return document.querySelector(".swarm-intro-world"); }
     function tick(now) {
       raf = 0;
       var dt = Math.max(1, now - last); last = now;
       document.querySelectorAll(SEL || ".swarm-intro-cursor").forEach(function (c) {
         var s = sprites.get(c); if (!s) { s = makeSprite(c); sprites.set(c, s); }
-        var p = posOf(c); if (!p) return;
+        var p = window.swarmIntro.at(c); if (!p) return;
         if (s.x !== null) {
           var jump = Math.hypot(p[0] - s.x, p[1] - s.y);
           if (jump > 70 && dt < 120) { smoke(s.x + s.ox, s.y + s.oy); smoke(p[0], p[1]); s.vx = s.vy = 0; s.x = p[0]; s.y = p[1]; }   // vanished and reappeared

@@ -113,12 +113,11 @@
     document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) mouse = null; });
     function slot(a) { if (!slots.has(a)) slots.set(a, slots.size); return slots.get(a); }
     function mem(a) { var m = memo.get(a); if (!m) memo.set(a, m = {}); return m; }
-    function where(a) { var v = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform); if (!v) return [a.x, a.y]; v = v[1].split(","); return [+v[4], +v[5]]; }
     function nearMouse(vx, vy, r) { return mouse && Math.hypot(vx - mouse.x, vy - mouse.y) < r; }
     // Head for a spot in the window (vx, vy) at px-per-second, and hold `pose` once there. Asked again before it
     // arrives, it gives the same answer, so the glide isn't restarted.
     function go(a, vx, vy, speed, pose, hold) {
-      var m = mem(a), tx = Math.round(scrollX + vx), ty = Math.round(scrollY + vy), p = where(a), d = Math.hypot(tx - p[0], ty - p[1]);
+      var m = mem(a), tx = Math.round(scrollX + vx), ty = Math.round(scrollY + vy), p = a.at(), d = Math.hypot(tx - p[0], ty - p[1]);
       if (m.tx !== tx || m.ty !== ty) { m.tx = tx; m.ty = ty; m.ms = Math.max(220, d / (speed || 160) * 1000); }
       var there = d < 5;
       a.el.dataset.kit = there ? pose || "" : "";
@@ -139,7 +138,7 @@
         return go(a, mouse.x + Math.cos(ang) * r, mouse.y + Math.sin(ang) * r * .7 + 20, 300, "", 120);
       },
       flee: function (a, now, m) {                                             // keeps well away from the pointer
-        var p = where(a), vx = p[0] - scrollX, vy = p[1] - scrollY;
+        var p = a.at(), vx = p[0] - scrollX, vy = p[1] - scrollY;
         if (!nearMouse(vx, vy, 170)) return m.safe && now < m.safeT ? go(a, m.safe.x, m.safe.y, 420, "", 200) : null;
         var ang = Math.atan2(vy - mouse.y, vx - mouse.x) + rnd(-.5, .5);
         m.safe = { x: clamp(vx + Math.cos(ang) * 240, 30, innerWidth - 30), y: clamp(vy + Math.sin(ang) * 240, 90, innerHeight - 20) }; m.safeT = now + 900;
@@ -161,7 +160,7 @@
         return go(a, m.perch.x, m.perch.y, 260, "sit", 300);
       },
       patrol: function (a, now, m) {                                           // marches the bottom of the window from one side to the other and back
-        var i = slot(a), y = innerHeight - 10 - (i % 3) * 16, p = where(a), vx = p[0] - scrollX;
+        var i = slot(a), y = innerHeight - 10 - (i % 3) * 16, p = a.at(), vx = p[0] - scrollX;
         if (m.dir === undefined) m.dir = i % 2 ? 1 : -1;
         if (m.dir > 0 && vx > innerWidth - 50) m.dir = -1; else if (m.dir < 0 && vx < 50) m.dir = 1;
         return go(a, m.dir > 0 ? innerWidth - 30 : 30, y, 90, "", 200);
@@ -180,7 +179,7 @@
         return go(a, innerWidth / 2 + (col - (per - 1) / 2) * 56, innerHeight - 30 - row * 54, 220, "dance", 300);
       },
       graze: function (a, now, m) {                                            // ambles along the ground, stopping to nibble
-        if (!m.graze || now > m.grazeT) { var p = where(a); m.graze = { x: clamp(p[0] - scrollX + rnd(-150, 150), 30, innerWidth - 30), y: innerHeight - rnd(8, 46) }; m.grazeT = now + rnd(4500, 8000); }
+        if (!m.graze || now > m.grazeT) { var p = a.at(); m.graze = { x: clamp(p[0] - scrollX + rnd(-150, 150), 30, innerWidth - 30), y: innerHeight - rnd(8, 46) }; m.grazeT = now + rnd(4500, 8000); }
         return go(a, m.graze.x, m.graze.y, 45, "graze", 400);
       },
       hide: function (a, now, m) {                                             // tucks itself at the nearest side of the window and peeks in; ducks out when the pointer is close
@@ -195,7 +194,7 @@
         return go(a, left ? 26 + col * 40 : innerWidth - 26 - col * 40, 120 + row * 52, 200, "still", 400);
       },
       bounce: function (a, now, m) {                                           // crosses the window in straight lines, bouncing off its edges
-        var p = where(a), vx = p[0] - scrollX, vy = p[1] - scrollY;
+        var p = a.at(), vx = p[0] - scrollX, vy = p[1] - scrollY;
         if (!m.b || Math.hypot(vx - m.b.x, vy - m.b.y) < 8) {
           var ang = m.b ? m.b.a : rnd(0, TAU), dx = Math.cos(ang), dy = Math.sin(ang), L = 20, R = innerWidth - 20, T = 90, B = innerHeight - 10;
           if (m.b) { if (m.b.x <= L + 1 || m.b.x >= R - 1) dx = -dx; if (m.b.y <= T + 1 || m.b.y >= B - 1) dy = -dy; }
@@ -206,13 +205,13 @@
         return go(a, m.b.x, m.b.y, 210, "", 120);
       },
       fall: function (a, now, m) {                                             // drifts down the window from the top, over and over
-        var p = where(a), vy = p[1] - scrollY;
+        var p = a.at(), vy = p[1] - scrollY;
         if (!m.fall) m.fall = { x: p[0] - scrollX };                           // the first fall starts from wherever it is
         if (vy > innerHeight + 10) { m.fall = { x: rnd(20, innerWidth - 20) }; m.tx = null; a.el.dataset.kit = ""; return { x: scrollX + m.fall.x, y: scrollY - 30, ms: 1, wait: 60 }; }
         return go(a, m.fall.x + Math.sin(slot(a)) * 40, innerHeight + 40, 55 + (slot(a) % 4) * 14, "", 200);
       },
       cruise: function (a, now, m) {                                           // glides across the window at its own height, and comes round again
-        var i = slot(a), p = where(a), vx = p[0] - scrollX;
+        var i = slot(a), p = a.at(), vx = p[0] - scrollX;
         if (!m.lane) m.lane = { y: 110 + (i * 97) % Math.max(60, innerHeight - 170), dir: i % 2 ? 1 : -1, v: 70 + (i % 5) * 18 };
         if ((m.lane.dir > 0 && vx > innerWidth + 30) || (m.lane.dir < 0 && vx < -30)) { m.tx = null; a.el.dataset.kit = ""; return { x: scrollX + (m.lane.dir > 0 ? -40 : innerWidth + 40), y: scrollY + m.lane.y, ms: 1, wait: 60 }; }
         return go(a, m.lane.dir > 0 ? innerWidth + 50 : -50, m.lane.y, m.lane.v, "", 200);
@@ -232,7 +231,7 @@
           if (!m.lead || now > m.leadT) { m.lead = { x: rnd(60, innerWidth - 60), y: rnd(120, innerHeight - 40) }; m.leadT = now + rnd(1800, 3200); }
           return go(a, m.lead.x, m.lead.y, 170, "", 150);
         }
-        var p = where(ahead), q = where(a), d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, gap = 30;
+        var p = ahead.at(), q = a.at(), d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, gap = 30;
         a.el.dataset.kit = ""; m.tx = null;
         return { x: p[0] - (p[0] - q[0]) / d * gap, y: p[1] - (p[1] - q[1]) / d * gap, ms: 320, wait: 150 };
       }

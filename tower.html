@@ -158,8 +158,8 @@
       }
       // what each kind does between attacks
       function behave(a, now) {
-        if (!a.home) return { x: a.x, y: a.y, ms: 50, wait: 50 };              // just added: its home is set a moment later
-        var h = a.home, d = Math.hypot(h[0] - a.x, h[1] - a.y);
+        if (!a.home) return { x: a.goal.x, y: a.goal.y, ms: 50, wait: 50 };              // just added: its home is set a moment later
+        var h = a.home, d = Math.hypot(h[0] - a.goal.x, h[1] - a.goal.y);
         if (a.kind === "robot" || a.kind === "samurai") {                     // hold the spot (a samurai walks back to it after a dash)
           if (d < 6) a.el.dataset.rest = now;
           return { x: h[0], y: h[1], ms: d < 6 ? 200 : Math.max(400, d * 3.2), wait: d < 6 ? 200 : Math.max(400, d * 3.2) };
@@ -167,7 +167,7 @@
         if (a.kind === "wizard") {                                            // a slow drift round its spot
           if (now > (a.nextMove || 0)) { a.nextMove = now + 5000 + Math.random() * 4000; var t = Math.random() * 6.28, r = 20 + Math.random() * 45; a.to = [clampX(h[0] + Math.cos(t) * r), clampY(h[1] + Math.sin(t) * r)]; return { x: a.to[0], y: a.to[1], ms: 2600, wait: 2600 }; }
           a.el.dataset.rest = now;
-          return { x: a.x, y: a.y, ms: 1, wait: 300 };
+          return { x: a.goal.x, y: a.goal.y, ms: 1, wait: 300 };
         }
         if (a.kind === "ninja") {                                             // blink to a new spot near home, nearer the closest bug
           if (now > (a.nextMove || 0)) {
@@ -176,10 +176,10 @@
             if (bug) { x = (x * 2 + bug.x) / 3; y = (y * 2 + bug.y) / 3; }
             return { x: clampX(x), y: clampY(y), ms: 1, wait: 250 };
           }
-          return { x: a.x, y: a.y, ms: 1, wait: 200 };
+          return { x: a.goal.x, y: a.goal.y, ms: 1, wait: 200 };
         }
         // cursor: moved every frame by patrol(), below
-        return { x: a.x, y: a.y, ms: 0, wait: 120 };
+        return { x: a.goal.x, y: a.goal.y, ms: 0, wait: 120 };
       }
       // The cursors' patrol, drawn every frame (the library's eased moves stutter when chained): it heads for a bug
       // that no other cursor is chasing, or wanders the screen when there's none, at a steady clip.
@@ -187,18 +187,18 @@
         var chasing = new Set();
         units().forEach(function (a) {
           if (a.kind !== "cursor" || a.working || a.job || !a.home) return;
-          if (!a.to || Math.hypot(a.to[0] - a.x, a.to[1] - a.y) < 8 || now > a.retarget) {
+          var at = a.goal;                                                      // (placed every frame, so this is where it is)
+          if (!a.to || Math.hypot(a.to[0] - at.x, a.to[1] - at.y) < 8 || now > a.retarget) {
             a.retarget = now + 900;
             var pick = null, pd = 1e9;
-            bugs.forEach(function (b) { if (b.dead || chasing.has(b)) return; var d = Math.hypot(b.x - a.x, b.y - a.y); if (d < pd) { pd = d; pick = b; } });
+            bugs.forEach(function (b) { if (b.dead || chasing.has(b)) return; var d = Math.hypot(b.x - at.x, b.y - at.y); if (d < pd) { pd = d; pick = b; } });
             if (pick) { chasing.add(pick); a.to = [pick.x, pick.y]; }
-            else if (!a.to || Math.hypot(a.to[0] - a.x, a.to[1] - a.y) < 8) a.to = [clampX(60 + Math.random() * (innerWidth - 120)), clampY(100 + Math.random() * (innerHeight - 160))];
+            else if (!a.to || Math.hypot(a.to[0] - at.x, a.to[1] - at.y) < 8) a.to = [clampX(60 + Math.random() * (innerWidth - 120)), clampY(100 + Math.random() * (innerHeight - 160))];
           }
-          var dx = a.to[0] - a.x, dy = a.to[1] - a.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(240, d * 4);   // px/s, easing in at the end
+          var dx = a.to[0] - at.x, dy = a.to[1] - at.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(240, d * 4);   // px/s, easing in at the end
           var k = Math.min(1, dt * 5);                                                                        // a little momentum, so it curves
           a.vx = (a.vx || 0) + (dx / d * sp - (a.vx || 0)) * k; a.vy = (a.vy || 0) + (dy / d * sp - (a.vy || 0)) * k;
-          a.x = clampX(a.x + a.vx * dt); a.y = clampY(a.y + a.vy * dt);
-          a.el.style.transition = "none"; a.el.style.transform = "translate(" + a.x.toFixed(1) + "px, " + a.y.toFixed(1) + "px)";
+          a.place(clampX(at.x + a.vx * dt), clampY(at.y + a.vy * dt));
         });
       }
       function deploy(kind, x, y, quiet) {
@@ -285,7 +285,7 @@
           }, 130);
         } else if (a.kind === "ninja") {                       // a flying serpent kick: leaps at the bug, through it, and lands past it
           swarm.act(a, async function (u, moveTo, wait) {
-            var sx = u.x, sy = u.y, dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy) || 1, ms = Math.max(200, Math.min(420, d * 1.05));
+            var p = u.at(), dx = x - p[0], dy = y - p[1], d = Math.hypot(dx, dy) || 1, ms = Math.max(200, Math.min(420, d * 1.05));
             u.el.dataset.kick = performance.now() + ms + 160; u.el.dataset.kickFace = dx >= 0 ? 1 : -1;
             setTimeout(function () {                           // contact, about two thirds of the way
               if (b.dead) return;
@@ -299,7 +299,7 @@
           a.el.dataset.iai = now; a.el.dataset.ix = x; a.el.dataset.iy = y;
           swarm.act(a, async function (u, moveTo, wait) {
             await wait(340);
-            var dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy) || 1;
+            var p = u.at(), dx = x - p[0], dy = y - p[1], d = Math.hypot(dx, dy) || 1;
             moveTo(u, clampX(x + dx / d * 38), clampY(y + dy / d * 38 + 14), 1);
             await wait(30);
             if (!b.dead) {
@@ -311,7 +311,6 @@
           });
         } else {                                               // a cursor: dashes out and clicks it
           swarm.act(a, async function (u, moveTo, wait) {
-            var hx = a.x, hy = a.y;
             await moveTo(u, b.x + 2, b.y + 2, 150);
             var r = document.createElement("div"); r.className = "ripple"; r.style.left = b.x + "px"; r.style.top = b.y + "px"; arena.appendChild(r); setTimeout(function () { r.remove(); }, 420);
             hit(b, K.dmg, "cursor");
@@ -325,7 +324,7 @@
         var now = performance.now(), c = centre();
         units().forEach(function (a) {
           if (a.working || a.job || now < (a.cool || 0)) return;
-          var R = KINDS[a.kind].range, best = null, bd = 1e9, m = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform), ax = m ? +m[1].split(",")[4] : a.x, ay = m ? +m[1].split(",")[5] : a.y;
+          var R = KINDS[a.kind].range, best = null, bd = 1e9, at = a.at(), ax = at[0], ay = at[1];
           bugs.forEach(function (b) {
             if (b.dead || b.frozen || b.claimed > now || Math.hypot(b.x - ax, b.y - ay) > R) return;
             var d = Math.hypot(b.x - c[0], b.y - c[1]); if (d < bd) { bd = d; best = b; }
@@ -390,13 +389,12 @@
       // click: drop a bug there. "release bugs": a handful at once, from the edges
       // click: on a defender, select it (its range ring follows it); anywhere else, place the chosen defender there
       var selected = null, selRing = null;
-      function where(a) { var m = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform); return m ? [+m[1].split(",")[4], +m[1].split(",")[5]] : [a.x, a.y]; }
       // the middle of the figure as drawn, from its point (the cursor's tip; figures stand above theirs). Starts from
       // each kind's resting middle, then follows what's actually drawn, smoothed, ignoring frames where a beam or a
       // slash makes the drawing much bigger than the body
       var MID = { robot: [-2, -19], wizard: [-4, -31], samurai: [0, -16], ninja: [-3, -12], cursor: [7, 8] };
       function mid(a) {
-        var p = where(a), o = a._mid || (a._mid = (MID[a.kind] || [0, -16]).slice());
+        var p = a.at(), o = a._mid || (a._mid = (MID[a.kind] || [0, -16]).slice());
         var svgs = a.el.querySelectorAll("svg"), body = svgs.length && svgs[svgs.length - 1].firstElementChild, r = body && body.getBoundingClientRect();
         if (r && r.width && r.width < 46 && r.height < 56) { var ar = arena.getBoundingClientRect(); o[0] += (r.left + r.width / 2 - ar.left - p[0] - o[0]) * .15; o[1] += (r.top + r.height / 2 - ar.top - p[1] - o[1]) * .15; }
         return [p[0] + o[0], p[1] + o[1]];

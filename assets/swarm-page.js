@@ -57,7 +57,6 @@ if (!window.MOTION) {
   var mouse = null, slots = new Map();
   addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") mouse = { x: e.clientX, y: e.clientY }; }, { passive: true });
   document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) mouse = null; });     // pointer left the window: circle the centre
-  function where(a) { var v = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform); if (!v) return [a.x, a.y]; v = v[1].split(","); return [+v[4], +v[5]]; }
   var lastIai = 0;                                     // samurai strikes take turns
   function slotOf(a) { if (!slots.has(a)) slots.set(a, slots.size); return slots.get(a); }
   var IDLE = {
@@ -75,10 +74,10 @@ if (!window.MOTION) {
       var i = slotOf(a), perCol = Math.max(4, Math.floor((innerHeight - 120) / 58)), col = Math.floor(i / perCol), row = i % perCol;
       var x = scrollX + innerWidth - (narrow ? 30 : 70) - col * 46, y = scrollY + 110 + row * 58;
       a.el.dataset.rest = performance.now();
-      var d = Math.hypot(x - a.x, y - a.y), back = { x: x, y: y, ms: d < 2 ? 200 : Math.max(250, d * 1.6), wait: 150 };
+      var p = a.at(), there = Math.hypot(x - p[0], y - p[1]) < 2, d = Math.hypot(x - a.goal.x, y - a.goal.y), back = { x: x, y: y, ms: d < 2 ? 200 : Math.max(250, d * 1.6), wait: 150 };
       if (a._iaiT && now - a._iaiT < 1350) { back.state = "striking"; back.wait = 60; return back; }
-      if (mouse && d < 2 && now - (a._iaiT || 0) > 1900 && now - lastIai > 380) {
-        var p = where(a), mx = scrollX + mouse.x, my = scrollY + mouse.y;
+      if (mouse && there && now - (a._iaiT || 0) > 1900 && now - lastIai > 380) {
+        var mx = scrollX + mouse.x, my = scrollY + mouse.y;
         if (Math.hypot(mx - p[0], my - (p[1] - 18)) < 150) {
           a._iaiT = lastIai = now;
           a.el.dataset.iai = now; a.el.dataset.ix = mx; a.el.dataset.iy = my;
@@ -90,7 +89,7 @@ if (!window.MOTION) {
     // robot: wander the screen as before; but any robot the mouse pointer comes near stops and fires its laser at it
     robot: function (a, now) {
       if (!mouse) return null;
-      var p = where(a), mx = scrollX + mouse.x, my = scrollY + mouse.y;
+      var p = a.at(), mx = scrollX + mouse.x, my = scrollY + mouse.y;
       if (Math.hypot(mx - p[0], my - (p[1] - 20)) > 190) return null;          // out of range: the library's own wandering
       a.el.dataset.zap = now; a.el.dataset.zx = mx; a.el.dataset.zy = my;
       return { x: p[0], y: p[1], ms: 250, wait: 100, state: "zapping" };        // hold position and keep firing
@@ -102,7 +101,7 @@ if (!window.MOTION) {
       var i = slotOf(a), n = Math.max(size, slots.size), m = narrow ? 24 : 60;
       var x = scrollX + m + (i + .5) / n * (innerWidth - 2 * m);
       var y = scrollY + (mouse ? Math.min(innerHeight - 30, Math.max(70, mouse.y)) : innerHeight / 2);
-      var p = where(a), d = Math.hypot(x - p[0], y - p[1]), onLine = a._lineT && now - a._lineT < 400;
+      var p = a.at(), d = Math.hypot(x - p[0], y - p[1]), onLine = a._lineT && now - a._lineT < 400;
       if (!onLine && d > 30) { var ms = Math.min(3200, Math.max(500, d * 2.2)); return { x: x, y: y, ms: ms, wait: ms }; }   // one slow glide into place
       a._lineT = now; a.el.dataset.rest = now; a.el.dataset.line = now;     // on the line: seated, riding the wave
       return { x: x, y: y, ms: 260, wait: 90 };                               // ...and following the pointer up and down

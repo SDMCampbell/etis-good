@@ -106,6 +106,15 @@ function injectStyles() {
     document.head.appendChild(style);
 }
 /** Starts the intro. Call it once the page's content is in the DOM. */
+// etis-good patch: where a cursor's element is this moment, mid-move or not: [x, y] in page coordinates, or null if it
+// isn't on the page. The one place that reads it; the figure scripts, which only have the element, use it as swarmIntro.at.
+function at(el) {
+    const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform);
+    if (!m)
+        return null;
+    const v = m[1].split(",");
+    return [+v[4], +v[5]];
+}
 function swarmIntro(options = {}) {
     var _a;
     var _b, _c, _d, _e, _f, _g, _h, _j;
@@ -181,7 +190,19 @@ function swarmIntro(options = {}) {
         el.innerHTML = CURSOR_SVG;
         el.style.transform = `translate(${x}px, ${y}px)`;
         world.appendChild(el);
-        const agent = { el, x, y, idleUntil: 0 };
+        // etis-good patch: where a cursor is going and where it is are two things. goal is the spot it was last sent to
+        // (a move only sets this; the stylesheet's transition does the travelling); at() is where it is this moment.
+        // place(x, y) puts it somewhere at once, for a page that moves a unit itself, frame by frame.
+        const agent = {
+            el, goal: { x, y }, idleUntil: 0,
+            at() { return at(el) || [agent.goal.x, agent.goal.y]; },
+            place(px, py) {
+                agent.goal.x = px;
+                agent.goal.y = py;
+                el.style.transition = "none";
+                el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+            },
+        };
         setState(agent, "intro");
         // etis-good patch: in a fight, attackers are half the swarm rounded down, so the defence gets the odd one
         if (options.fight) {
@@ -211,10 +232,10 @@ function swarmIntro(options = {}) {
     let rush = 0;   // etis-good patch: bumped by skip() in a persistent swarm; builds started before it stop where they are
     const boost = () => options.war ? 1 : clamp(1 + queue.length / 12, 1, 3);   // etis-good patch: no rush in a war
     const moveTo = (a, x, y, ms) => {
-        const dist = Math.hypot(x - a.x, y - a.y);
+        const dist = Math.hypot(x - a.goal.x, y - a.goal.y);
         const d = ms !== null && ms !== void 0 ? ms : (clamp(dist * 0.95, 240, 840) * pace) / boost() / (a.speed || 1);   // etis-good patch: per-unit speed
-        a.x = x;
-        a.y = y;
+        a.goal.x = x;
+        a.goal.y = y;
         a.el.style.transition = `transform ${d}ms cubic-bezier(.45,.05,.25,1)`;
         a.el.style.transform = `translate(${x}px, ${y}px)`;
         return wait(d);
@@ -361,19 +382,13 @@ function swarmIntro(options = {}) {
     /* etis-good patch: the build in reverse. The cursor goes to the element's bottom-right corner, a full-size
        selection box appears there, and the cursor drags it back to the top-left while the element goes with it:
        text is deleted from the end (still laid out, so nothing shifts), anything else is clipped to the box. */
-    const cursorPos = (a) => {
-        const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(a.el).transform);
-        if (!m) return [a.x, a.y];
-        const v = m[1].split(",");
-        return [+v[4], +v[5]];
-    };
     const unbuild = async (a, el, label) => {
         const r = docRect(el);
         // etis-good patch (fight): a defender can call el._abort to stop the teardown part-way
         let abortedBy = null, abortNow;
         const aborted = new Promise((res) => (abortNow = res));
         let abortPower = 1;
-        el._abort = (from, power) => { abortedBy = from || [a.x, a.y]; abortPower = power || 1; abortNow(); };
+        el._abort = (from, power) => { abortedBy = from || a.at(); abortPower = power || 1; abortNow(); };
         setState(a, label || "moving");
         await Promise.race([moveTo(a, r.x + r.w, r.y + r.h), aborted]);
         if (stopped || abortedBy) {
@@ -418,7 +433,7 @@ function swarmIntro(options = {}) {
         const shrink = () => {
             if (!live)
                 return;
-            const p = cursorPos(a);
+            const p = a.at();
             const w = clamp(p[0] - r.x, 0, r.w), h = clamp(p[1] - r.y, 0, r.h);
             box.style.width = `${w}px`;
             box.style.height = `${h}px`;
@@ -473,7 +488,7 @@ function swarmIntro(options = {}) {
     async function knockedBack(a, from, power) {
         if (options.war && power !== 0 && hurt(a, power || 1))
             return;
-        const p = cursorPos(a);
+        const p = a.at();
         let dx = p[0] - from[0], dy = p[1] - from[1], d = Math.hypot(dx, dy) || 1;
         if (d < 1) { dx = 1; dy = 0; d = 1; }
         setState(a, "stunned");
@@ -511,13 +526,13 @@ function swarmIntro(options = {}) {
     // A defender: first stop any attack in progress (the nearest attacker no one's chasing), then build anything
     // that's waiting (the first build, or new elements scrolled into view), then rebuild what was torn down
     async function defend(a) {
-        const me = cursorPos(a);
+        const me = a.at();
         let foe = null, fd = Infinity;
         agents.forEach((b) => {
             // defenders only notice an attack once the teardown has visibly started
             if (b.team !== "attack" || !b.target || b.chasedBy || !b.target._abort || b.state !== "unbuilding")
                 return;
-            const p = cursorPos(b), d = Math.hypot(p[0] - me[0], p[1] - me[1]);
+            const p = b.at(), d = Math.hypot(p[0] - me[0], p[1] - me[1]);
             if (d < fd) { fd = d; foe = b; }
         });
         if (foe) {
@@ -551,7 +566,7 @@ function swarmIntro(options = {}) {
             const el = foe.target;
             if (!el || !el._abort)
                 return;
-            const p = cursorPos(foe), q = cursorPos(a), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            const p = foe.at(), q = a.at(), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
             if (d < 34) {
                 if (options.war && foe.state === "attacking" && Math.random() < (TR(foe).dodge || 0)) {
                     blink(foe);                           // gone in a puff of smoke: the chase goes on
@@ -583,7 +598,7 @@ function swarmIntro(options = {}) {
         const i = agents.indexOf(a);
         if (i >= 0)
             agents.splice(i, 1);
-        const p = cursorPos(a);
+        const p = a.at();
         if (options.onDeath)
             options.onDeath(a, p[0], p[1]);
         a.el.style.transition = "opacity .25s";
@@ -627,14 +642,14 @@ function swarmIntro(options = {}) {
     function hit(b, dmg, from) {
         if (b.dead || hurt(b, dmg))
             return;
-        const p = cursorPos(b), dx = p[0] - from[0], dy = p[1] - from[1], d = Math.hypot(dx, dy) || 1;
+        const p = b.at(), dx = p[0] - from[0], dy = p[1] - from[1], d = Math.hypot(dx, dy) || 1;
         moveTo(b, p[0] + dx / d * 26, p[1] + dy / d * 18, 160);
     }
     // pushed out past the edge of a ward centred on c (radius R), and stunned; a teardown in progress is called off
     function repel(b, c, R) {
         if (Math.random() < (TR(b).dodge || 0))
             return blink(b);
-        const now = performance.now(), p = cursorPos(b);
+        const now = performance.now(), p = b.at();
         let dx = p[0] - c[0], dy = p[1] - c[1], d = Math.hypot(dx, dy);
         if (d < 1) { dx = rand(-1, 1); dy = rand(-1, 1); d = Math.hypot(dx, dy) || 1; }
         b.repelledUntil = now + 1400;
@@ -645,7 +660,7 @@ function swarmIntro(options = {}) {
         moveTo(b, c[0] + dx / d * (R + 46), c[1] + dy / d * (R + 32), 240);
     }
     function blink(b) {
-        const p = cursorPos(b);
+        const p = b.at();
         moveTo(b, p[0] + rand(-110, 110), p[1] + rand(-70, 70), 1);
     }
     // the samurai's hits are its iaijutsu: samurai.js draws the strike when data-iai changes
@@ -695,7 +710,7 @@ function swarmIntro(options = {}) {
         if (a.post && !owned(a.post, a.team))
             release(a);
         if (!a.post) {
-            const me = cursorPos(a);
+            const me = a.at();
             const posts = targets.filter((el) => owned(el, a.team) && !reworking.has(el) && (role !== "guard" || !el._guard || el._guard.dead)
                 && (role !== "ward" || !agents.some((w) => w !== a && w.team === a.team && w.post && TR(w).ward
                     && Math.hypot(centre(w.post)[0] - centre(el)[0], centre(w.post)[1] - centre(el)[1]) < (t.ward || 0) * 1.4)))
@@ -707,7 +722,7 @@ function swarmIntro(options = {}) {
             if (role === "guard")
                 a.post._guard = a;
         }
-        const c = centre(a.post), me = cursorPos(a);
+        const c = centre(a.post), me = a.at();
         if (Math.hypot(c[0] - me[0], c[1] - me[1]) > 6) {
             setState(a, "moving");
             if (a.ring) { a.ring.remove(); a.ring = null; }
@@ -725,9 +740,9 @@ function swarmIntro(options = {}) {
         }
         if (role === "guard") {
             let foe = null, fd = 175;
-            agents.forEach((b) => { if (b.team !== a.team && !b.dead) { const p = cursorPos(b), d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < fd) { fd = d; foe = b; } } });
+            agents.forEach((b) => { if (b.team !== a.team && !b.dead) { const p = b.at(), d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < fd) { fd = d; foe = b; } } });
             if (foe) {
-                const p = cursorPos(foe), now = performance.now();
+                const p = foe.at(), now = performance.now();
                 a.el.dataset.zap = now;
                 a.el.dataset.zx = p[0];
                 a.el.dataset.zy = p[1] - 12;
@@ -747,12 +762,12 @@ function swarmIntro(options = {}) {
             agents.forEach((b) => {
                 if (b.team === a.team || b.dead || b.extra || b.state === "duelling" || now < (b.repelledUntil || 0))
                     return;
-                const p = cursorPos(b), d = Math.hypot(p[0] - c[0], p[1] - c[1]);
+                const p = b.at(), d = Math.hypot(p[0] - c[0], p[1] - c[1]);
                 if (d < fd) { fd = d; foe = b; }
             });
             if (foe && now > (a.zapT || 0)) {
                 a.zapT = now + 900;
-                const p = cursorPos(foe);
+                const p = foe.at();
                 a.el.dataset.zap = now;
                 a.el.dataset.zx = p[0];
                 a.el.dataset.zy = p[1] - 14;
@@ -771,7 +786,7 @@ function swarmIntro(options = {}) {
     async function duel(a, b) {
         setState(a, "duelling");
         for (let i = 0; i < 16 && !stopped && !a.dead && !b.dead; i++) {
-            const p = cursorPos(b), q = cursorPos(a), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            const p = b.at(), q = a.at(), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
             if (d < 30) {
                 if (Math.random() < (TR(b).dodge || 0)) {
                     blink(b);
@@ -835,13 +850,13 @@ function swarmIntro(options = {}) {
     async function warTurn(a) {
         if (performance.now() < (a.restUntil || 0))
             return false;                                // still stunned
-        const t = TR(a), me = cursorPos(a), role = t.role;
+        const t = TR(a), me = a.at(), role = t.role;
         // 1. stop an enemy on its way to tear down, or tearing down, one of ours
         let foe = null, fd = t.watch !== undefined ? t.watch : 460;
         agents.forEach((b) => {
             if (b.team === a.team || b.dead || !b.target || b.chasedBy || !b.target._abort || b.target.dataset.owner !== a.team)
                 return;
-            const p = cursorPos(b), d = Math.hypot(p[0] - me[0], p[1] - me[1]);
+            const p = b.at(), d = Math.hypot(p[0] - me[0], p[1] - me[1]);
             if (d < fd) { fd = d; foe = b; }
         });
         if (foe) {
@@ -859,7 +874,7 @@ function swarmIntro(options = {}) {
             agents.forEach((b) => {
                 if (b.team === a.team || b.dead)
                     return;
-                const p = cursorPos(b), busy = b.state === "attacking" || b.state === "unbuilding" ? 220 : 0, d = Math.hypot(p[0] - me[0], p[1] - me[1]) - busy;
+                const p = b.at(), busy = b.state === "attacking" || b.state === "unbuilding" ? 220 : 0, d = Math.hypot(p[0] - me[0], p[1] - me[1]) - busy;
                 if (d < pd) { pd = d; prey = b; }
             });
             if (prey) {
@@ -918,7 +933,7 @@ function swarmIntro(options = {}) {
         const pool = free.filter((a) => a !== not).length ? free.filter((a) => a !== not) : free;
         let best = null, bd = Infinity;
         pool.forEach((a) => {
-            const d = Math.hypot(a.x - cx, a.y - cy);
+            const p = a.at(), d = Math.hypot(p[0] - cx, p[1] - cy);
             if (d < bd) {
                 bd = d;
                 best = a;
@@ -1199,5 +1214,6 @@ function swarmIntro(options = {}) {
 
 
 window.swarmIntro = swarmIntro;
+window.swarmIntro.at = at;
 window.swarmIntroPreload = preloadScript;
 })();
