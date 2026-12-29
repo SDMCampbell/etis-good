@@ -44,7 +44,7 @@
     @keyframes keep-pulse { 50% { filter: brightness(1.35); } }
     /* a panel under protection: a robot standing on it, or inside a wizard's ward */
     .chip[data-shield] { outline: 1px solid currentColor; outline-offset: 2px; }
-    /* armour: each pip is one more teardown before the piece falls; lost pips show as cracks */
+    /* armour: each pip is one teardown the piece will stand up to, and the next one after that brings it down; lost pips show as cracks */
     .chip[data-armor]::before { position: absolute; left: 4px; bottom: 2px; font-size: 7px; letter-spacing: 1px; }
     .chip[data-armor="1"]::before { content: "▮"; } .chip[data-armor="2"]::before { content: "▮▮"; }
     .chip[data-armor="3"]::before { content: "▮▮▮"; } .chip[data-armor="4"]::before { content: "▮▮▮▮"; }
