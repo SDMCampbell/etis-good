@@ -139,29 +139,26 @@
   // the swarm has started, the layout just changes.
   function restyle(next) {
     if (STYLES.indexOf(next) < 0 || next === STYLE || switching) return;
-    var units = intro && window.MOTION !== false && intro.units && intro.act && intro.pause ? intro.units() : [];
+    var units = intro && window.MOTION !== false && intro.units && intro.hire && intro.pause ? intro.units() : [];
     if (!units.length) { apply(next); return; }
     switching = true; root.classList.add("restyling");
     var mine = intro, over = false;
     mine.pause(true);                                           // nothing new is started while the pieces move
     var EASE = "cubic-bezier(.45,.05,.25,1)";                   // the same curve the figures fly on, so they stay together
-    var carries = [], left = 0;
+    var carries = [], left = 0, hired = null;
     function settle(c) { c.el.classList.remove("is-waiting", "is-carried"); c.el.style.transition = ""; c.el.style.transform = ""; }
     function finish() {
       if (over) return; over = true;
-      carries.forEach(settle); switching = false; settleAll = null; root.classList.remove("restyling");
+      carries.forEach(settle); if (hired) hired.withdraw(); switching = false; settleAll = null; root.classList.remove("restyling");
       try { mine.pause(false); } catch (e) {}
     }
     settleAll = finish;
     setTimeout(finish, 9000);                                   // whatever happens, the page is never left half-moved
 
-    // builds under way (each has a selection box on screen) finish first, 2.5 seconds at most
-    var t0 = performance.now();
-    (function waitForBuilds() {
-      if (over) return;
-      if (document.querySelector(".swarm-intro-box:not(.is-done)") && performance.now() - t0 < 2500) { setTimeout(waitForBuilds, 80); return; }
-      move();
-    })();
+    // builds under way finish first, 2.5 seconds at most
+    var moved = false;
+    function go() { if (moved || over) return; moved = true; move(); }
+    mine.settled().then(go); setTimeout(go, 2500);
 
     function move() {
       var els = [].slice.call(el.querySelectorAll("h1, h2, header p, a.item, footer p"));
@@ -199,19 +196,17 @@
           }
         })();
       }
-      // every free figure is given the job; the busy ones are asked again. Pieces nobody has come for after
-      // four seconds slide over by themselves.
-      var asked = [], deadline = performance.now() + 4000;
-      (function hire() {
+      // every figure is given the job, the busy ones as they come free. Pieces nobody has come for after four
+      // seconds slide over by themselves.
+      hired = mine.hire(work, { all: true });
+      setTimeout(function () {
         if (over) return;
-        mine.units().forEach(function (a) { if (asked.indexOf(a) < 0 && queue.length && mine.act(a, work)) asked.push(a); });
-        if (!queue.length) return;
-        if (performance.now() < deadline) { setTimeout(hire, 120); return; }
+        hired.withdraw();
         queue.splice(0).forEach(function (c) {
           c.el.classList.remove("is-waiting"); c.el.style.transition = "transform 500ms " + EASE; c.el.style.transform = "translate(0px, 0px)";
           setTimeout(function () { settle(c); landed(); }, 520);
         });
-      })();
+      }, 4000);
     }
   }
   window.__home = { restyle: restyle, style: function () { return STYLE; }, busy: function () { return switching; } };   // test hook

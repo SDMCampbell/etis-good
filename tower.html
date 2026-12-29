@@ -186,7 +186,7 @@
       function patrol(dt, now) {
         var chasing = new Set();
         units().forEach(function (a) {
-          if (a.kind !== "cursor" || a.working || a.job || !a.home) return;
+          if (a.kind !== "cursor" || !a.free() || !a.home) return;
           var at = a.goal;                                                      // (placed every frame, so this is where it is)
           if (!a.to || Math.hypot(a.to[0] - at.x, a.to[1] - at.y) < 8 || now > a.retarget) {
             a.retarget = now + 900;
@@ -323,7 +323,7 @@
       setInterval(function () {
         var now = performance.now(), c = centre();
         units().forEach(function (a) {
-          if (a.working || a.job || now < (a.cool || 0)) return;
+          if (!a.free() || now < (a.cool || 0)) return;
           var R = KINDS[a.kind].range, best = null, bd = 1e9, at = a.at(), ax = at[0], ay = at[1];
           bugs.forEach(function (b) {
             if (b.dead || b.frozen || b.claimed > now || Math.hypot(b.x - ax, b.y - ay) > R) return;

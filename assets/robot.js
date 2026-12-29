@@ -112,17 +112,17 @@
           s.vx += (vx - s.vx) * .35; s.vy += (vy - s.vy) * .35;
         }
         s.x = p[0]; s.y = p[1];
-        var speed = Math.hypot(s.vx, s.vy), prev = s.state;
+        var speed = Math.hypot(s.vx, s.vy), prev = s.state, w = window.swarmIntro.work(c);     // w: the piece it's building or taking apart, if it is
         // a zap: while wandering, a robot that the mouse pointer comes near stops and fires at it (set by the idle behaviour)
-        var zapping = !c._box && c.dataset.zap && now - c.dataset.zap < 300;
-        if (c._box || zapping) s.state = "blast";
+        var zapping = !w && c.dataset.zap && now - c.dataset.zap < 300;
+        if (w || zapping) s.state = "blast";
         else if (speed < .04) s.state = "idle";
         else if (Math.abs(s.vx) >= Math.abs(s.vy) * .7) s.state = "fly";
         else s.state = s.vy < 0 ? "up" : "down";
         if (c.dataset.pose !== s.state) c.dataset.pose = s.state;   // how the figure is posed right now (data-state says what it's doing)
         if (s.state === "blast") {
           if (prev !== "blast") s.blastT = now;
-          var b = c._box, bx = b ? parseFloat(b.style.left) + (parseFloat(b.style.width) || 0) / 2 : +c.dataset.zx, by = b ? parseFloat(b.style.top) + (parseFloat(b.style.height) || 0) / 2 : +c.dataset.zy;
+          var bx = w ? w.rect.x + w.w / 2 : +c.dataset.zx, by = w ? w.rect.y + w.h / 2 : +c.dataset.zy;      // the middle of its box so far, or the zap's target
           s.zapping = zapping;
           s.face = bx >= s.x ? 1 : -1;
           s.target = [(bx - s.x - s.ox) * s.face, by - s.y - s.oy];          // in the sprite's own (flipped) frame
@@ -172,14 +172,6 @@
       world.appendChild(e); setTimeout(function () { e.remove(); }, 380);
     }
 
-    // which robot is building which element: the library opens a box where its cursor has just been sent
-    var trail = new Map();
-    function note(c, tf) { var m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(tf || ""); if (!m) return; var a = trail.get(c) || []; a.push([+m[1], +m[2]]); if (a.length > 4) a.shift(); trail.set(c, a); }
-    function cursorAt(x, y) {
-      var best = null, bd = 3;
-      trail.forEach(function (pts, c) { pts.forEach(function (p) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = c; } }); });
-      return best;
-    }
     function blasted(el) {
       if (!el.animate) return;
       el.animate([
@@ -189,27 +181,8 @@
       ], { duration: 360, easing: "cubic-bezier(.2,.9,.3,1)" });
     }
     new MutationObserver(function (list) {
-      list.forEach(function (m) {
-        if (m.type === "attributes" && m.attributeName === "style" && m.target.classList.contains("swarm-intro-cursor")) { note(m.target, m.oldValue); note(m.target, m.target.style.transform); }
-      });
-      list.forEach(function (m) {
-        if (m.type === "childList") {
-          m.addedNodes.forEach(function (n) {
-            if (n.nodeType !== 1) return;
-            if (n.classList.contains("swarm-intro-cursor")) wake();
-            if (n.classList.contains("swarm-intro-box")) {
-              var c = n._cursor || cursorAt(parseFloat(n.style.left), parseFloat(n.style.top));
-              if (!mine(c)) c = null;
-              if (c) { c._box = n; n._robot = c; }
-            }
-          });
-          m.removedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList && n.classList.contains("swarm-intro-cursor")) trail.delete(n); });
-        } else if (m.attributeName === "class") {
-          var t = m.target;
-          if (t.classList.contains("swarm-intro-box") && t.classList.contains("is-done") && t._robot) { t._robot._box = null; t._robot = null; }
-        }
-      });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style"] });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-cursor")) wake(); }); });
+    }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built" && (!SEL || mine(e.detail.by))) blasted(e.target); });
     wake();
   };

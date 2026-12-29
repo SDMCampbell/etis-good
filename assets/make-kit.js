@@ -347,12 +347,7 @@
     var AIM = { trail: 0, grow: 120, bite: 200, slash: 200, peck: 220, charge: 220 }, FINISH = { trail: 0 };
 
     /* ---------------- each figure, each frame ---------------- */
-    var boxes = new Map(), state = new Map();
-    new MutationObserver(function (list) {
-      list.forEach(function (m) {
-        m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-box") && n._cursor) boxes.set(n._cursor, n); });
-      });
-    }).observe(document.body, { childList: true, subtree: true });
+    var state = new Map();
     document.addEventListener("swarm:piece", function (e) {                      // a figure has just built a piece of the page: a last flourish over it
       if (e.detail.what !== "built" || !e.detail.by) return;
       var r = e.target.getBoundingClientRect(), n = clamp(Math.round(r.width / 40), 3, 9);
@@ -361,13 +356,13 @@
 
     function sprite(c, s, now, dt) {
       var k = state.get(c); if (!k) state.set(c, k = { seed: Math.random() * 1000 });
-      var st = c.dataset.state, step = c.dataset.step, atWork = step === "aim" || step === "drag" || step === "reveal" || st === "unbuilding" || st === "attacking" || st === "defending";
+      var st = c.dataset.state, w = window.swarmIntro.work(c), step = w && w.how === "build" && w.phase !== "appear" ? w.phase : "", atWork = step === "aim" || step === "drag" || step === "reveal" || st === "unbuilding" || st === "attacking" || st === "defending";
       var flip = icon.faces === "left" ? -s.face : icon.faces === "right" ? s.face : 1;
       var out = null;
       if (atWork) {
-        var box = boxes.get(c), tx, ty;
-        if (box && box.isConnected) {                                            // aim into the piece being built: its middle at first, then just ahead along the drag
-          var bx = parseFloat(box.style.left), by = parseFloat(box.style.top), bw = +box.dataset.w || parseFloat(box.style.width) || 0, bh = +box.dataset.h || parseFloat(box.style.height) || 0;
+        var tx, ty;
+        if (w) {                                            // aim into the piece being built: its middle at first, then just ahead along the drag
+          var bx = w.rect.x, by = w.rect.y, bw = w.how === "build" ? w.rect.w : w.w, bh = w.how === "build" ? w.rect.h : w.h;
           if (step === "aim" || !step) { tx = bx + Math.min(bw / 2, 150); ty = by + bh / 2; }
           else { var ex = st === "unbuilding" ? bx : bx + bw, ey = st === "unbuilding" ? by : by + bh, d = Math.hypot(ex - s.x, ey - s.y) || 1, reach = Math.min(d, 90); tx = s.x + (ex - s.x) / d * reach; ty = s.y + (ey - s.y) / d * reach - 8; }
           if (st !== "unbuilding" && step) s.face = 1;                           // building runs left to right: face into it

@@ -116,9 +116,9 @@
           s.phase += Math.abs(p[0] - s.x) * .2 + Math.abs(p[1] - s.y) * .06;
         }
         s.x = p[0]; s.y = p[1];
-        var speed = Math.hypot(s.vx, s.vy), prev = s.state;
+        var speed = Math.hypot(s.vx, s.vy), prev = s.state, w = window.swarmIntro.work(c);     // w: the piece it's building or taking apart, if it is
         // a flying kick: while building (the library drags the cursor across the box) or while a page says so (data-kick: until when)
-        var kicking = c._box || (c.dataset.kick && now < +c.dataset.kick);
+        var kicking = w || (c.dataset.kick && now < +c.dataset.kick);
         if (kicking) s.state = "kick";
         else if (speed < .05 && c.dataset.rest && now - c.dataset.rest < 500) s.state = c.dataset.wall ? "wall" : "lurk";
         else if (speed < .04) s.state = "idle";
@@ -127,10 +127,10 @@
         if (c.dataset.pose !== s.state) c.dataset.pose = s.state;   // how the figure is posed right now (data-state says what it's doing)
         if (s.state === "kick") {
           // pick a direction once per kick and hold it: a page can say which (data-kick-face); else the first clear
-          // movement decides; before that, a build's box does (the drag runs away from the corner the cursor starts at).
+          // movement decides; before that, the job does (a build runs left to right, a teardown back again).
           // Re-deciding every frame turned him round at the end: once he'd crossed the box its middle was behind him.
           if (prev !== "kick") { s.kickFace = c.dataset.kickFace ? +c.dataset.kickFace : 0;
-            if (!s.kickFace && c._box) s.face = s.x <= parseFloat(c._box.style.left) + 4 ? 1 : -1; }
+            if (!s.kickFace && w) s.face = w.how === "build" ? 1 : -1; }
           if (s.kickFace) s.face = s.kickFace;
           else if (Math.abs(s.vx) > .08) s.face = s.kickFace = s.vx > 0 ? 1 : -1;
           if (speed > .2 && now - s.ghostT > 45) { s.ghostT = now; ghost(s); }
@@ -215,36 +215,9 @@
       ], { duration: 260, easing: "linear" });
     }
 
-    // which ninja is building which element: the library names the box's cursor (or it opens where one has just been sent)
-    var trail = new Map();
-    function note(c, tf) { var m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(tf || ""); if (!m) return; var a = trail.get(c) || []; a.push([+m[1], +m[2]]); if (a.length > 4) a.shift(); trail.set(c, a); }
-    function cursorAt(x, y) {
-      var best = null, bd = 3;
-      trail.forEach(function (pts, c) { pts.forEach(function (p) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = c; } }); });
-      return best;
-    }
     new MutationObserver(function (list) {
-      list.forEach(function (m) {
-        if (m.type === "attributes" && m.attributeName === "style" && m.target.classList.contains("swarm-intro-cursor")) { note(m.target, m.oldValue); note(m.target, m.target.style.transform); }
-      });
-      list.forEach(function (m) {
-        if (m.type === "childList") {
-          m.addedNodes.forEach(function (n) {
-            if (n.nodeType !== 1) return;
-            if (n.classList.contains("swarm-intro-cursor")) wake();
-            if (n.classList.contains("swarm-intro-box")) {
-              var c = n._cursor || cursorAt(parseFloat(n.style.left), parseFloat(n.style.top));
-              if (!mine(c)) c = null;
-              if (c) { c._box = n; n._ninja = c; }
-            }
-          });
-          m.removedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList && n.classList.contains("swarm-intro-cursor")) trail.delete(n); });
-        } else if (m.attributeName === "class") {
-          var t = m.target;
-          if (t.classList.contains("swarm-intro-box") && t.classList.contains("is-done") && t._ninja) { t._ninja._box = null; t._ninja = null; }
-        }
-      });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style"] });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-cursor")) wake(); }); });
+    }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built" && (!SEL || mine(e.detail.by))) thunk(e.target); });
     wake();
   };

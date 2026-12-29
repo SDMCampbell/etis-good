@@ -179,7 +179,7 @@
       // every moment: each free unit takes the nearest pixel that's wrong
       setInterval(function () {
         if (tracing) return;
-        var free = swarm.units().filter(function (a) { return !a.working && !a.job; });
+        var free = swarm.units().filter(function (a) { return a.free(); });
         if (!free.length) return;
         var todo = [];
         for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) { var d = dots[r][c]; if (!!want[r][c] !== lit(d) && !swarm.busy(d)) todo.push(d); }
@@ -253,7 +253,7 @@
         var b = board.getBoundingClientRect(), cw = b.width / COLS, ch = b.height / ROWS, sec = now / 1000;
         tx.setTransform(dpr, 0, 0, dpr, 0, 0); tx.clearRect(0, 0, innerWidth, innerHeight); tx.lineCap = tx.lineJoin = "round";
         swarm.units().forEach(function (a) {
-          var s = a.slot; if (!s || a.working || a.job || !a.ride) return;
+          var s = a.slot; if (!s || !a.free() || !a.ride) return;
           var d = (((sec / s.period + s.off) % 1) + 1) % 1 * s.loop; if (!s.closed && d > s.L) d = 2 * s.L - d;
           var p = along(s.pts, d), x = b.left + p[0] * cw, y = b.top + p[1] * ch, at = a.goal, dx = x - at.x, dy = y - at.y, dist = Math.hypot(dx, dy), max = 900 * dt;
           if (dist > 60) a.locked = false;

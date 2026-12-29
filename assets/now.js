@@ -179,7 +179,7 @@
     function place(b) { b.classList.remove("is-out", "is-carried"); b.style.transition = ""; b.style.transform = ""; }
     function finish() { if (g !== gen) return; bricks.forEach(place); showCover(); drawBar(g); }
     if (!bricks.length) { showCover(); return; }
-    if (!intro || !intro.act || !intro.units().length) { finish(); return; }
+    if (!intro || !intro.hire || !intro.units().length) { finish(); return; }
     var left = bricks.length, queue = bricks.slice(), mine = intro, over = false, EASE = "cubic-bezier(.45,.05,.25,1)";
     function landed() { if (--left <= 0 && !over) { over = true; finish(); } }
     setTimeout(function () { if (!over) { over = true; finish(); } }, 12000);              // never left half-built
@@ -199,13 +199,12 @@
         }
       })();
     }
-    var asked = [], deadline = performance.now() + 6000;
-    (function hire() {
-      if (g !== gen || over || !queue.length) return;
-      mine.units().forEach(function (a, i) { if (i % 2 === 0 && asked.indexOf(a) < 0 && queue.length && mine.act(a, work)) asked.push(a); });   // half the swarm; the rest build the words
-      if (performance.now() < deadline) setTimeout(hire, 150);
-      else queue.splice(0).forEach(function (b) { b.style.transition = "transform 500ms " + EASE; b.style.transform = "translate(0px, 0px)"; setTimeout(function () { place(b); landed(); }, 520); });
-    })();
+    var hired = mine.hire(work, { all: true, who: function (a, i) { return i % 2 === 0; } });   // half the swarm; the rest build the words
+    setTimeout(function () {
+      hired.withdraw();
+      if (g !== gen || over) return;
+      queue.splice(0).forEach(function (b) { b.style.transition = "transform 500ms " + EASE; b.style.transform = "translate(0px, 0px)"; setTimeout(function () { place(b); landed(); }, 520); });
+    }, 6000);
   }
 
   // The progress line comes last. Once the cover is up and every word is built, one figure goes to the line's left
@@ -219,13 +218,9 @@
       if (g !== gen) return;
       var top = content.querySelector(".now");
       if (top && !swarmIntro.allBuilt(top) && performance.now() - t0 < 15000) { setTimeout(ready, 150); return; }   // (not "previous songs": that may be off screen)
-      if (!intro || !intro.act || !state || !state.duration) { reveal(); return; }
-      var mine = intro, tries = 0;
-      (function hire() {
-        if (g !== gen) return;
-        var ok = mine.units().some(function (a) { return mine.act(a, job); });
-        if (!ok) { if (++tries < 40) setTimeout(hire, 250); else reveal(); }
-      })();
+      if (!intro || !intro.hire || !state || !state.duration) { reveal(); return; }
+      var hired = intro.hire(job);                            // whoever is free first; after 10 seconds, nobody
+      setTimeout(function () { if (hired.withdraw() && g === gen) reveal(); }, 10000);
     })();
     function job(b, moveTo, wait) {
       return (async function () {

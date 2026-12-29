@@ -127,10 +127,10 @@
           s.vx += (vx - s.vx) * .3; s.vy += (vy - s.vy) * .3;
         }
         s.x = p[0]; s.y = p[1];
-        var speed = Math.hypot(s.vx, s.vy), prev = s.state;
+        var speed = Math.hypot(s.vx, s.vy), prev = s.state, w = window.swarmIntro.work(c);     // w: the piece it's building or taking apart, if it is
         // a zap (set by the game when a warder repels someone): the same cast, aimed at the data-zx / data-zy point
-        var zapping = !c._box && c.dataset.zap && now - c.dataset.zap < 280;
-        if (c._box || zapping) s.state = "cast";
+        var zapping = !w && c.dataset.zap && now - c.dataset.zap < 280;
+        if (w || zapping) s.state = "cast";
         // seated stays seated through gentle movement (following the pointer, settling into place); only a real move stands it up
         else if (c.dataset.rest && now - c.dataset.rest < 500 && speed < (c.dataset.line && now - c.dataset.line < 500 ? .6 : .25)) s.state = "meditate";
         else if (speed < .04) s.state = "idle";
@@ -138,7 +138,7 @@
         else s.state = s.vy < 0 ? "up" : "down";
         if (s.state === "cast") {
           if (prev !== "cast") s.castT = now;
-          var b = c._box, bx = b ? parseFloat(b.style.left) + (parseFloat(b.style.width) || 0) / 2 : +c.dataset.zx, by = b ? parseFloat(b.style.top) + (parseFloat(b.style.height) || 0) / 2 : +c.dataset.zy;
+          var bx = w ? w.rect.x + w.w / 2 : +c.dataset.zx, by = w ? w.rect.y + w.h / 2 : +c.dataset.zy;      // the middle of its box so far, or the zap's target
           s.face = bx >= s.x ? 1 : -1;
           s.target = [(bx - s.x - s.ox) * s.face, by - s.y - s.oy];          // in the sprite's own (flipped) frame
         } else { s.target = null; if (Math.abs(s.vx) > .03) s.face = s.vx > 0 ? 1 : -1; }
@@ -208,36 +208,9 @@
       }
     }
 
-    // which wizard is building which element: the library names the box's cursor (or it opens where one has just been sent)
-    var trail = new Map();
-    function note(c, tf) { var m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(tf || ""); if (!m) return; var a = trail.get(c) || []; a.push([+m[1], +m[2]]); if (a.length > 4) a.shift(); trail.set(c, a); }
-    function cursorAt(x, y) {
-      var best = null, bd = 3;
-      trail.forEach(function (pts, c) { pts.forEach(function (p) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = c; } }); });
-      return best;
-    }
     new MutationObserver(function (list) {
-      list.forEach(function (m) {
-        if (m.type === "attributes" && m.attributeName === "style" && m.target.classList.contains("swarm-intro-cursor")) { note(m.target, m.oldValue); note(m.target, m.target.style.transform); }
-      });
-      list.forEach(function (m) {
-        if (m.type === "childList") {
-          m.addedNodes.forEach(function (n) {
-            if (n.nodeType !== 1) return;
-            if (n.classList.contains("swarm-intro-cursor")) wake();
-            if (n.classList.contains("swarm-intro-box")) {
-              var c = n._cursor || cursorAt(parseFloat(n.style.left), parseFloat(n.style.top));
-              if (!mine(c)) c = null;
-              if (c) { c._box = n; n._wizard = c; }
-            }
-          });
-          m.removedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList && n.classList.contains("swarm-intro-cursor")) trail.delete(n); });
-        } else if (m.attributeName === "class") {
-          var t = m.target;
-          if (t.classList.contains("swarm-intro-box") && t.classList.contains("is-done") && t._wizard) { t._wizard._box = null; t._wizard = null; }
-        }
-      });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style"] });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-cursor")) wake(); }); });
+    }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built" && (!SEL || mine(e.detail.by))) conjured(e.target); });
     wake();
   };

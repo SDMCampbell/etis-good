@@ -166,22 +166,24 @@
           s.phase += Math.abs(p[0] - s.x) * .22 + Math.abs(p[1] - s.y) * .08;
         }
         s.x = p[0]; s.y = p[1];
-        var speed = Math.hypot(s.vx, s.vy), prev = s.state;
+        var speed = Math.hypot(s.vx, s.vy), prev = s.state, w = window.swarmIntro.work(c);     // w: the piece it's building or taking apart, if it is
         // an iaijutsu strike at the pointer (started by the idle behaviour, which sets data-iai): vanish, cut, reappear
         if (c.dataset.iai && c.dataset.iai !== s.iaiSeen) { s.iaiSeen = c.dataset.iai; s.iaiT = now; iai(s, +c.dataset.ix, +c.dataset.iy); }
-        // building with a strike: the library's build steps ("aim" at the corner, "drag" through, "reveal") drive it
-        var stp = c.dataset.step || "";
+        // building with a strike: the build's phases ("aim" at the corner, "drag" through, "reveal") drive it.
+        // Taking a piece apart is a reverse slash instead, all the way through
+        var stp = w && w.how === "build" && w.phase !== "appear" ? w.phase : "", undoing = !!w && w.how === "unbuild";
+        c.classList.toggle("slash", undoing);
         if (stp !== s.step) {
           var was = s.step; s.step = stp;
           if (stp === "aim") s.iaiT = now;                                  // crouch and break the seal
-          if (stp === "drag" && c._iaiBox) s.cutLine = buildCut(c._iaiBox, "iai-line", 1600);
+          if (stp === "drag") s.cutLine = buildCut(w.rect, "iai-line", 1600);
           if (stp === "reveal") s.iaiT = now - IAI.back;                    // back, low, then sheathing
-          if (!stp && was === "reveal" && s.lastBox) { if (s.cutLine) s.cutLine.remove(); buildCut(s.lastBox, "iai-cut"); }   // the click
+          if (!stp && was === "reveal" && s.lastRect) { if (s.cutLine) s.cutLine.remove(); buildCut(s.lastRect, "iai-cut"); }   // the click
         }
-        if (c._iaiBox) s.lastBox = c._iaiBox;
+        if (w) s.lastRect = w.rect;
         if (stp === "drag") s.iaiT = now - IAI.draw - 1;                   // gone for however long the dash takes
-        if (c.classList.contains("slash")) s.state = "slash";
-        else if (stp && c._iaiBox) s.state = "iai";
+        if (undoing) s.state = "slash";
+        else if (stp) s.state = "iai";
         else if (speed < .04 && c.dataset.rest && now - c.dataset.rest < 500) s.state = "meditate";
         else if (speed < .04) s.state = "idle";
         else if (Math.abs(s.vx) >= Math.abs(s.vy) * .7) s.state = "run";
@@ -189,7 +191,7 @@
         if (c.dataset.pose !== s.state) c.dataset.pose = s.state;   // how the figure is posed right now (data-state says what it's doing)
         if (s.state === "slash" && prev !== "slash") s.slashT = now;
         if (s.state !== "slash" && Math.abs(s.vx) > .03) s.face = s.vx > 0 ? 1 : -1;
-        if (s.state === "slash") s.face = c.classList.contains("rev") ? -1 : 1;   // cuts run to the bottom-right; un-cuts back to the top-left
+        if (s.state === "slash") s.face = -1;                               // un-cuts run back to the top-left
         if (s.state === "meditate") s.face = -1;                            // facing in towards the page
         if (s.state === "iai") s.face = 1;                                  // the strike runs to the bottom-right
         if (s.state === "run") lerp(s.pose, RUN, .3);
@@ -257,12 +259,11 @@
     }
 
     // a cut across an element being built, along the box's diagonal (the samurai's path from corner to corner)
-    function buildCut(box, cls, hold) {
+    function buildCut(r, cls, hold) {
       var w = document.querySelector(".swarm-intro-world"); if (!w) return null;
-      var l = parseFloat(box.style.left), t = parseFloat(box.style.top), bw = +box.dataset.w || 0, bh = +box.dataset.h || 0;
       var e = document.createElement("div"); e.className = cls;
-      e.style.left = (l + bw / 2) + "px"; e.style.top = (t + bh / 2) + "px"; e.style.width = (Math.hypot(bw, bh) + 24) + "px";
-      e.style.setProperty("--a", Math.atan2(bh, bw) * 180 / Math.PI + "deg");
+      e.style.left = (r.x + r.w / 2) + "px"; e.style.top = (r.y + r.h / 2) + "px"; e.style.width = (Math.hypot(r.w, r.h) + 24) + "px";
+      e.style.setProperty("--a", Math.atan2(r.h, r.w) * 180 / Math.PI + "deg");
       if (hold) e.style.animationDuration = hold + "ms";
       w.appendChild(e); setTimeout(function () { e.remove(); }, (hold || 0) + 700);
       return e;
@@ -270,14 +271,6 @@
 
     function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 
-    // the library moves a cursor on before our observer runs, so remember where each one has just been sent
-    var trail = new Map();
-    function note(c, tf) { var m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(tf || ""); if (!m) return; var a = trail.get(c) || []; a.push([+m[1], +m[2]]); if (a.length > 4) a.shift(); trail.set(c, a); }
-    function cursorAt(x, y) {
-      var best = null, bd = 3;
-      trail.forEach(function (pts, c) { pts.forEach(function (p) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = c; } }); });
-      return best;
-    }
     function cut(el) {
       if (!el.animate) return;
       el.animate([
@@ -287,30 +280,8 @@
       ], { duration: 320, easing: "cubic-bezier(.2,.9,.3,1)" });
     }
     new MutationObserver(function (list) {
-      list.forEach(function (m) {
-        if (m.type === "attributes" && m.attributeName === "style" && m.target.classList.contains("swarm-intro-cursor")) { note(m.target, m.oldValue); note(m.target, m.target.style.transform); }
-      });
-      list.forEach(function (m) {
-        if (m.type === "childList") {
-          m.addedNodes.forEach(function (n) {
-            if (n.nodeType !== 1) return;
-            if (n.classList.contains("swarm-intro-cursor")) wake();
-            if (n.classList.contains("swarm-intro-box")) {
-              // the box opens where its cursor was standing: that samurai draws and cuts
-              var c = n._cursor || cursorAt(parseFloat(n.style.left), parseFloat(n.style.top));
-              if (!mine(c)) c = null;
-              // taking an element apart is a reverse slash; building is the strike (driven by data-step, above)
-              if (c && n.classList.contains("is-unbuild")) { c.classList.add("slash", "rev"); n._samurai = c; }
-              else if (c) { c._iaiBox = n; n._samurai = c; }
-            }
-          });
-          m.removedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList && n.classList.contains("swarm-intro-cursor")) trail.delete(n); });
-        } else if (m.attributeName === "class") {
-          var t = m.target;
-          if (t.classList.contains("swarm-intro-box") && t.classList.contains("is-done") && t._samurai) { t._samurai.classList.remove("slash", "rev"); if (t._samurai._iaiBox === t) t._samurai._iaiBox = null; t._samurai = null; }   // sword back in its sheath
-        }
-      });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style"] });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-cursor")) wake(); }); });
+    }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built" && (!SEL || mine(e.detail.by))) cut(e.target); });
     wake();
   };

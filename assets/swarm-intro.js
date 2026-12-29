@@ -10,7 +10,8 @@
    the attacker back, stunned. Otherwise defenders rebuild what was torn down. Extra states: "attacking" (on its way to
    tear something down), "defending" (chasing an attacker) and "stunned",
    buildPause / revealPause (ms): a pause after the box opens, before the drag, and after the drag, before the element
-   appears; the cursor's data-step says which part of a build it's in ("aim", "drag", "reveal"), for a mode to animate,
+   appears; swarmIntro.work(cursor element) says what a cursor is building or taking apart and which part of it it's in,
+   for a mode to animate,
    war: true, for the Swarm Wars game page: no swarm at the start; units are added with add({x, y, team, kind, hp})
    (data-kind and data-side on the cursor and its boxes). Each one fights for the targets on its own: it rushes any
    enemy on its way to tear down one of its team's targets (catching it knocks it back and costs it a life; at 0 it's
@@ -148,6 +149,10 @@ function setPiece(el, change, by) {
 }
 // is everything the swarm has taken on inside this element (or matching this selector) standing?
 const allBuilt = (root) => !root.querySelector(`[${PENDING}]`);
+// etis-good patch: the build or teardown a cursor has in hand, by the cursor's element: null until it's at the piece with
+// its box open, and again once the box is closed. The record is described at doing(), below.
+const inHand = new WeakMap();
+const work = (cursor) => inHand.get(cursor) || null;
 function swarmIntro(options = {}) {
     var _a;
     var _b, _c, _d, _e, _f, _g, _h, _j;
@@ -228,6 +233,9 @@ function swarmIntro(options = {}) {
         // place(x, y) puts it somewhere at once, for a page that moves a unit itself, frame by frame.
         const agent = {
             el, goal: { x, y }, idleUntil: 0,
+            job: null,      // whatever it has been given to do, from being given it until it's done: { run, piece, begun }
+            work: null,     // the build or teardown it's on, if that's what it's doing (see doing(), below)
+            free() { return !agent.dead && !agent.job; },
             at() { return at(el) || [agent.goal.x, agent.goal.y]; },
             place(px, py) {
                 agent.goal.x = px;
@@ -246,13 +254,6 @@ function swarmIntro(options = {}) {
         agents.push(agent);
         return agent;
     };
-    // etis-good patch: which part of a build a cursor is in, as data-step
-    function step(a, s) {
-        if (s)
-            a.el.dataset.step = s;
-        else
-            delete a.el.dataset.step;
-    }
     // etis-good patch: what each cursor is doing right now, readable from the page as data-state
     function setState(a, st) {
         if (a.state === st)
@@ -352,9 +353,84 @@ function swarmIntro(options = {}) {
         }
         caret.remove();
     };
+    /* etis-good patch: every build and teardown has a record, from the moment a cursor sets off until it's over:
+         piece  the element, and rect { x, y, w, h }, where it is on the page
+         by     the cursor's element
+         how    "build" or "unbuild"
+         attack true if it's one team tearing down what the other keeps up (so it can be stopped)
+         phase  "going" (on its way), then for a build "aim", "drag", "reveal" and "appear" (typing or fading in), or for a
+                teardown "undo"; "over" at the end
+         w, h   how big the box is this moment
+         abort  while a teardown can still be stopped: abort(from, power) stops it
+       The cursor has it as agent.work; anyone else asks swarmIntro.work(cursor element). While it lasts the piece is
+       claimed, so nobody else starts on it. */
+    const claims = new Set();         // pieces somebody is working on, or has been sent to
+    const claim = async (el, fn) => {
+        const mine = !claims.has(el);   // (a job that's already claimed it keeps it until the whole job is done)
+        claims.add(el);
+        try {
+            return await fn();
+        }
+        finally {
+            if (mine)
+                claims.delete(el);
+        }
+    };
+    const underWay = new Set();
+    let whenSettled = [];
+    const doing = (a, el, how, attack, fn) => claim(el, async () => {
+        const w = a.work = { piece: el, rect: docRect(el), by: a.el, how, attack, phase: "going", w: 0, h: 0, abort: null, box: null };
+        underWay.add(w);
+        try {
+            return await fn(w, w.rect);
+        }
+        finally {
+            over(a, w);
+        }
+    });
+    const over = (a, w) => {
+        if (!underWay.delete(w))
+            return;
+        w.phase = "over";
+        w.abort = null;
+        if (inHand.get(a.el) === w)
+            inHand.delete(a.el);
+        if (a.work === w)
+            a.work = null;
+        if (w.box) {
+            w.box.classList.add("is-done");
+            setTimeout(() => w.box.remove(), 400);
+        }
+        if (!underWay.size)
+            whenSettled.splice(0).forEach((f) => f());
+    };
+    // The cursor is there: its box opens, w by h so far
+    const openBox = (a, w, phase, cls, bw, bh) => {
+        const box = w.box = document.createElement("div");
+        box.className = "swarm-intro-box" + cls;
+        box.style.cssText = `left:${w.rect.x}px;top:${w.rect.y}px`;
+        if (a.kind) {
+            box.dataset.kind = a.kind;
+            box.dataset.side = a.team;
+        }
+        const badge = document.createElement("span");
+        badge.className = "swarm-intro-badge";
+        box.appendChild(badge);
+        w.phase = phase;
+        w.size = (bw, bh) => {
+            w.w = bw;
+            w.h = bh;
+            box.style.width = `${bw}px`;
+            box.style.height = `${bh}px`;
+            badge.textContent = `${Math.round(bw)} × ${Math.round(bh)}`;
+        };
+        w.size(bw, bh);
+        inHand.set(a.el, w);
+        world.appendChild(box);
+    };
     /* Drag out a selection box over the element, then build it */
-    const build = async (a, el) => {
-        const r = docRect(el), g = rush;
+    const build = (a, el) => doing(a, el, "build", false, async (w, r) => {
+        const g = rush;
         // skipped (or built some other way) meanwhile; or the war's round has ended
         const off = () => stopped || g !== rush || isBuilt(el) || (options.war && warPaused);
         setState(a, "moving");
@@ -362,31 +438,17 @@ function swarmIntro(options = {}) {
         if (off())
             return;
         setState(a, "building");
-        const box = document.createElement("div");
-        box.className = "swarm-intro-box";
-        box._cursor = a.el;  // etis-good patch: lets a mode see which cursor opened the box
-        box.style.cssText = `left:${r.x}px;top:${r.y}px`;
-        box.dataset.w = r.w;  // ...and how big it will be
-        box.dataset.h = r.h;
-        tagBox(a, box);
-        const badge = document.createElement("span");
-        badge.className = "swarm-intro-badge";
-        box.appendChild(badge);
-        world.appendChild(box);
+        openBox(a, w, "aim", "", 0, 0);
         const bp = typeof options.buildPause === "function" ? options.buildPause(a) : options.buildPause;
-        if (bp) {
-            step(a, "aim");
+        if (bp)
             await wait(bp);
-        }
-        step(a, "drag");
+        w.phase = "drag";
         const dragMs = (clamp(Math.hypot(r.w, r.h) * 1.05, 260, 720) * pace) / boost() / (a.speed || 1);
         const start = performance.now();
         const grow = () => {
             const t = clamp((performance.now() - start) / dragMs, 0, 1);
             const e = 1 - Math.pow(1 - t, 3);
-            box.style.width = `${r.w * e}px`;
-            box.style.height = `${r.h * e}px`;
-            badge.textContent = `${Math.round(r.w * e)} × ${Math.round(r.h * e)}`;
+            w.size(r.w * e, r.h * e);
             if (t < 1 && !off())
                 requestAnimationFrame(grow);
         };
@@ -394,49 +456,37 @@ function swarmIntro(options = {}) {
         await moveTo(a, r.x + r.w, r.y + r.h, dragMs);
         const rp = typeof options.revealPause === "function" ? options.revealPause(a) : options.revealPause;
         if (rp && !off()) {
-            step(a, "reveal");
+            w.phase = "reveal";
             await wait(rp);
         }
-        step(a, "");
+        w.phase = "appear";
         if (off())
-            return void box.remove();
+            return void w.box.remove();
         if (canType(el))
             await typeIn(a, el);
         else {
             fadeIn(el, a);
             await wait((320 * pace) / boost());
         }
-        box.classList.add("is-done");
-        setTimeout(() => box.remove(), 400);
-    };
+    });
     /* etis-good patch: the build in reverse. The cursor goes to the element's bottom-right corner, a full-size
        selection box appears there, and the cursor drags it back to the top-left while the element goes with it:
        text is deleted from the end (still laid out, so nothing shifts), anything else is clipped to the box. */
-    const unbuild = async (a, el, label) => {
-        const r = docRect(el);
-        // etis-good patch (fight): a defender can call el._abort to stop the teardown part-way
+    const unbuild = (a, el, label) => doing(a, el, "unbuild", label === "attacking", async (w, r) => {
+        // etis-good patch (fight): a defender can call abort() to stop the teardown part-way
         let abortedBy = null, abortNow;
         const aborted = new Promise((res) => (abortNow = res));
         let abortPower = 1;
-        el._abort = (from, power) => { abortedBy = from || a.at(); abortPower = power || 1; abortNow(); };
+        w.abort = (from, power) => { abortedBy = from || a.at(); abortPower = power || 1; abortNow(); };
         setState(a, label || "moving");
         await Promise.race([moveTo(a, r.x + r.w, r.y + r.h), aborted]);
         if (stopped || abortedBy) {
-            el._abort = null;
+            over(a, w);
             if (abortedBy) await knockedBack(a, abortedBy, abortPower);
             return abortedBy ? "aborted" : undefined;
         }
         setState(a, "unbuilding");
-        const box = document.createElement("div");
-        box.className = "swarm-intro-box is-unbuild" + (label === "attacking" && !options.war ? " is-attack" : "");
-        tagBox(a, box);
-        box._cursor = a.el;
-        box.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
-        const badge = document.createElement("span");
-        badge.className = "swarm-intro-badge";
-        badge.textContent = `${Math.round(r.w)} × ${Math.round(r.h)}`;
-        box.appendChild(badge);
-        world.appendChild(box);
+        openBox(a, w, "undo", " is-unbuild" + (w.attack && !options.war ? " is-attack" : ""), r.w, r.h);
         let nodes = [];
         let typed = canType(el);
         if (typed) {
@@ -464,11 +514,8 @@ function swarmIntro(options = {}) {
             if (!live)
                 return;
             const p = a.at();
-            const w = clamp(p[0] - r.x, 0, r.w), h = clamp(p[1] - r.y, 0, r.h);
-            box.style.width = `${w}px`;
-            box.style.height = `${h}px`;
-            badge.textContent = `${Math.round(w)} × ${Math.round(h)}`;
-            const left = (w / (r.w || 1) + h / (r.h || 1)) / 2;   // how much of the element is still standing
+            w.size(clamp(p[0] - r.x, 0, r.w), clamp(p[1] - r.y, 0, r.h));
+            const left = (w.w / (r.w || 1) + w.h / (r.h || 1)) / 2;   // how much of the element is still standing
             if (typed) {
                 let keep = Math.round(total * left);
                 nodes.forEach(({ node, full, rest }) => {
@@ -479,19 +526,18 @@ function swarmIntro(options = {}) {
                 });
             }
             else
-                el.style.clipPath = `inset(0 ${r.w - w}px ${r.h - h}px 0)`;
+                el.style.clipPath = `inset(0 ${r.w - w.w}px ${r.h - w.h}px 0)`;
             requestAnimationFrame(shrink);
         };
         requestAnimationFrame(shrink);
         await Promise.race([moveTo(a, r.x, r.y, dragMs).then(() => wait(60)), aborted]);
         live = false;
-        el._abort = null;
+        w.abort = null;
         if (abortedBy) {
             // stopped part-way: the element is put back as it was
             nodes.forEach(({ node, full, rest }) => { node.data = full; rest.remove(); });
             el.style.clipPath = clip;
-            box.classList.add("is-done");
-            setTimeout(() => box.remove(), 400);
+            over(a, w);
             await knockedBack(a, abortedBy, abortPower);
             return "aborted";
         }
@@ -504,10 +550,10 @@ function swarmIntro(options = {}) {
             rest.remove();
         });
         el.style.clipPath = clip;
-        box.classList.add("is-done");
-        setTimeout(() => box.remove(), 400);
         return held ? "held" : "done";
-    };
+    });
+    // what an attacker is tearing down, or on its way to, while it can still be stopped
+    const raid = (b) => b.work && b.work.attack && b.work.abort ? b.work : null;
     /* etis-good patch: the fight. Helpers for both teams. */
     const fallen = [];                                   // elements the attackers have torn down, waiting to be rebuilt
     const inView = (el) => {
@@ -537,15 +583,11 @@ function swarmIntro(options = {}) {
     async function attack(a) {
         if (performance.now() < (a.restUntil || 0))
             return false;
-        const choices = targets.filter((t) => isBuilt(t) && !reworking.has(t) && inView(t));
+        const choices = targets.filter((t) => isBuilt(t) && !claims.has(t) && inView(t));
         if (!choices.length)
             return false;
         const el = choices[Math.floor(Math.random() * choices.length)];
-        reworking.add(el);
-        a.target = el;
         const res = await unbuild(a, el, "attacking");
-        a.target = null;
-        reworking.delete(el);
         if (res === "done") {
             fallen.push(el);
             a.restUntil = performance.now() + rand(1500, 3500);
@@ -559,7 +601,7 @@ function swarmIntro(options = {}) {
         let foe = null, fd = Infinity;
         agents.forEach((b) => {
             // defenders only notice an attack once the teardown has visibly started
-            if (b.team !== "attack" || !b.target || b.chasedBy || !b.target._abort || b.state !== "unbuilding")
+            if (b.team !== "attack" || !raid(b) || b.chasedBy || b.state !== "unbuilding")
                 return;
             const p = b.at(), d = Math.hypot(p[0] - me[0], p[1] - me[1]);
             if (d < fd) { fd = d; foe = b; }
@@ -576,14 +618,12 @@ function swarmIntro(options = {}) {
             await build(a, el);
             return true;
         }
-        const i = fallen.findIndex((t) => inView(t) && !reworking.has(t));
+        const i = fallen.findIndex((t) => inView(t) && !claims.has(t));
         if (i >= 0) {
             const t = fallen.splice(i, 1)[0];
             if (isBuilt(t))
                 return true;
-            reworking.add(t);
             await build(a, t);
-            reworking.delete(t);
             return true;
         }
         return false;
@@ -592,8 +632,8 @@ function swarmIntro(options = {}) {
     async function intercept(a, foe) {
         setState(a, "defending");
         for (let i = 0; i < 16 && !stopped; i++) {
-            const el = foe.target;
-            if (!el || !el._abort)
+            const w = raid(foe);
+            if (!w)
                 return;
             const p = foe.at(), q = a.at(), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
             if (d < 34) {
@@ -604,7 +644,7 @@ function swarmIntro(options = {}) {
                 }
                 clash((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 10);
                 strikeFx(a, p);
-                el._abort(q, TR(a).power || 1);
+                w.abort(q, TR(a).power || 1);
                 await wait(250);
                 return;
             }
@@ -614,17 +654,11 @@ function swarmIntro(options = {}) {
         }
     }
     /* etis-good patch: war. Every unit does everything, for its own team. */
-    function tagBox(a, box) {
-        if (!a.kind)
-            return;
-        box.dataset.kind = a.kind;
-        box.dataset.side = a.team;
-    }
     function kill(a) {
         release(a);
         a.dead = true;
-        if (a.job && a.job.piece)
-            reworking.delete(a.job.piece);               // sent, but it never set off
+        if (a.job && a.job.piece && !a.job.begun)
+            claims.delete(a.job.piece);                  // sent, but it never set off
         setState(a, "dead");
         const i = agents.indexOf(a);
         if (i >= 0)
@@ -684,8 +718,8 @@ function swarmIntro(options = {}) {
         let dx = p[0] - c[0], dy = p[1] - c[1], d = Math.hypot(dx, dy);
         if (d < 1) { dx = rand(-1, 1); dy = rand(-1, 1); d = Math.hypot(dx, dy) || 1; }
         b.repelledUntil = now + 1400;
-        if (b.target && b.target._abort && b.state === "unbuilding")
-            return b.target._abort(c, 0);              // knockedBack does the shove (no damage) and the stun
+        if (raid(b) && b.state === "unbuilding")
+            return raid(b).abort(c, 0);              // knockedBack does the shove (no damage) and the stun
         b.restUntil = now + rand(900, 1400);
         setState(b, "stunned");
         moveTo(b, c[0] + dx / d * (R + 46), c[1] + dy / d * (R + 32), 240);
@@ -742,7 +776,7 @@ function swarmIntro(options = {}) {
             release(a);
         if (!a.post) {
             const me = a.at();
-            const posts = targets.filter((el) => owned(el, a.team) && !reworking.has(el) && (role !== "guard" || !el._guard || el._guard.dead)
+            const posts = targets.filter((el) => owned(el, a.team) && !claims.has(el) && (role !== "guard" || !el._guard || el._guard.dead)
                 && (role !== "ward" || !agents.some((w) => w !== a && w.team === a.team && w.post && TR(w).ward
                     && Math.hypot(centre(w.post)[0] - centre(el)[0], centre(w.post)[1] - centre(el)[1]) < (t.ward || 0) * 1.4)))
                 .map((el) => { const c = centre(el); return { el, s: (+el.dataset.prio || 0) * 1000 - Math.hypot(c[0] - me[0], c[1] - me[1]) }; })
@@ -872,7 +906,8 @@ function swarmIntro(options = {}) {
         squad.slice(0, points.length).forEach((a, i) => {
             const p = points[order[i]];
             release(a);
-            a.target = null;
+            if (a.work)
+                a.work.attack = false;                   // the round's over: nobody comes to stop it now
             setState(a, "victory");
             moveTo(a, p[0], p[1], rand(900, 1700) * pace);
         });
@@ -885,7 +920,7 @@ function swarmIntro(options = {}) {
         // 1. stop an enemy on its way to tear down, or tearing down, one of ours
         let foe = null, fd = t.watch !== undefined ? t.watch : 460;
         agents.forEach((b) => {
-            if (b.team === a.team || b.dead || !b.target || b.chasedBy || !b.target._abort || !owned(b.target, a.team))
+            if (b.team === a.team || b.dead || !raid(b) || b.chasedBy || !owned(raid(b).piece, a.team))
                 return;
             const p = b.at(), d = Math.hypot(p[0] - me[0], p[1] - me[1]);
             if (d < fd) { fd = d; foe = b; }
@@ -914,7 +949,7 @@ function swarmIntro(options = {}) {
             }
         }
         // 3. a panel that isn't ours: swarmers prefer empty ones, raiders the enemy's most precious ones
-        let open = targets.filter((el) => !owned(el, a.team) && !reworking.has(el) && !(options.sealed && options.sealed(el)));
+        let open = targets.filter((el) => !owned(el, a.team) && !claims.has(el) && !(options.sealed && options.sealed(el)));
         if (role === "claim") {
             const empty = open.filter((el) => !isBuilt(el));
             if (empty.length) open = empty;
@@ -935,22 +970,19 @@ function swarmIntro(options = {}) {
             await duel(a, sh);
             return true;
         }
-        reworking.add(el);
-        a.target = el;
         if (isBuilt(el))
             await unbuild(a, el, "attacking");            // the enemy's: tear it down
         else
             await build(a, el);                           // empty: build it for our team
-        a.target = null;
-        reworking.delete(el);
         return true;
     }
     // Jobs handed to one particular cursor (the nearest free one), or queued for the next to come free
     const jobs = [];
-    const reworking = new Set();    // pieces a figure is working on, or has been sent to
-    const dispatch = (job, el, not, team) => {
+    // (resolves, with the cursor that did it, once the job is done)
+    const dispatch = (run, el, not, team) => new Promise((done) => {
+        const job = { run: async (a) => { await run(a); done(a); } };
         const r = el.getBoundingClientRect(), cx = r.left + r.width / 2 + window.scrollX, cy = r.top + r.height / 2 + window.scrollY;
-        const free = agents.filter((a) => !a.working && !a.job && (!team || !options.fight || a.team === team));
+        const free = agents.filter((a) => a.free() && (!team || !options.fight || a.team === team));
         const pool = free.filter((a) => a !== not).length ? free.filter((a) => a !== not) : free;
         let best = null, bd = Infinity;
         pool.forEach((a) => {
@@ -964,24 +996,39 @@ function swarmIntro(options = {}) {
             best.job = job;
         else
             jobs.push(job);
-    };
+    });
     function rework(target) {
         const el = targets.find((t) => t === target || t.contains(target));
-        if (!el || stopped || reworking.has(el) || !isBuilt(el))
+        if (!el || stopped || claims.has(el) || !isBuilt(el))
             return false;
-        reworking.add(el);
-        dispatch(async (a) => {
-            await unbuild(a, el);
+        claim(el, async () => {
+            const a = await dispatch((b) => unbuild(b, el), el, null);
             if (stopped)
-                return void reworking.delete(el);
-            // a short, noticeable pause with the element gone, then someone else builds it back
-            setTimeout(() => dispatch(async (b) => {
-                await build(b, el);
-                reworking.delete(el);
-            }, el, a, "defend"), 700);             // in a fight, only a defender builds
-        }, el, null);
+                return;
+            await wait(700);                             // a short, noticeable pause with the element gone...
+            await dispatch((b) => build(b, el), el, a, "defend");   // ...then someone else builds it back (in a fight, only a defender)
+        });
         return true;
     }
+    // Work a page has going for whoever comes free, offered to each cursor between jobs (see hire(), below)
+    const openings = [];
+    const opening = (a) => {
+        const o = openings.find((q) => !q.taken.has(a) && (!q.who || q.who(a, agents.indexOf(a))));
+        if (!o)
+            return null;
+        o.taken.add(a);
+        if (!o.all)
+            openings.splice(openings.indexOf(o), 1);
+        return { run: o.run };
+    };
+    // Does a job: from here until it's finished, the cursor isn't free
+    const perform = async (a, job) => {
+        a.job = job;
+        job.begun = true;
+        const res = await job.run(a);
+        a.job = null;
+        return res;
+    };
     /* ---------------- scheduling ---------------- */
     const io = new IntersectionObserver((entries) => {
         entries.forEach((e) => {
@@ -1039,13 +1086,9 @@ function swarmIntro(options = {}) {
             if (options.puppet) {
                 if (a.dead)
                     return;
-                const job = a.job;
-                if (job) {
-                    a.job = null;
-                    a.working = true;
-                    await job(a);
-                    a.working = false;
-                }
+                const job = a.job || opening(a);
+                if (job)
+                    await perform(a, job);
                 else
                     await wander(a);
                 continue;
@@ -1058,9 +1101,7 @@ function swarmIntro(options = {}) {
                     await wait(150);
                     continue;
                 }
-                a.working = true;
-                const did = await warTurn(a);
-                a.working = false;
+                const did = await perform(a, { run: warTurn });
                 if (a.dead)
                     return;
                 if (!did)
@@ -1068,13 +1109,10 @@ function swarmIntro(options = {}) {
                 continue;
             }
             // etis-good patch: a rework job handed to this cursor (or waiting for anyone) comes first
-            const job = a.job || jobs.shift();
+            const job = a.job || jobs.shift() || opening(a);
             if (job) {
-                a.job = null;
                 a.idleUntil = 0;
-                a.working = true;
-                await job(a);
-                a.working = false;
+                await perform(a, job);
                 continue;
             }
             // etis-good patch: in a fight, attackers attack (and never build); defenders defend before anything else.
@@ -1082,17 +1120,13 @@ function swarmIntro(options = {}) {
             if (options.fight && !queue.length && typeof skipBtn !== "undefined" && skipBtn)
                 skipBtn.style.display = "none";
             if (options.fight && a.team === "attack" && !warPaused) {
-                a.working = true;
-                const did = await attack(a);
-                a.working = false;
+                const did = await perform(a, { run: attack });
                 if (!did)
                     await wander(a);
                 continue;
             }
             if (options.fight && a.team === "defend" && !warPaused) {
-                a.working = true;
-                const did = await defend(a);
-                a.working = false;
+                const did = await perform(a, { run: defend });
                 if (did)
                     continue;
             }
@@ -1102,9 +1136,7 @@ function swarmIntro(options = {}) {
             const el = warPaused ? null : take();
             if (el) {
                 a.idleUntil = 0;
-                a.working = true;
-                await build(a, el);
-                a.working = false;
+                await perform(a, { run: () => build(a, el) });
             }
             else if (!options.persist && finishedPage())
                 return finish(false);
@@ -1207,23 +1239,37 @@ function swarmIntro(options = {}) {
         add,
         units: () => agents.filter((a) => !a.extra),
         order: (a, el, how) => {
-            if (a.dead || a.working || a.job || reworking.has(el))
+            if (!a.free() || claims.has(el))
                 return false;
-            reworking.add(el);
-            a.job = (b) => (how === "unbuild" ? unbuild : build)(b, el).finally(() => reworking.delete(el));
-            a.job.piece = el;
+            claims.add(el);
+            a.job = { piece: el, run: (b) => (how === "unbuild" ? unbuild : build)(b, el).finally(() => claims.delete(el)) };
             return true;
         },
-        busy: (el) => reworking.has(el),                 // is a figure working on this piece, or on its way to it?
+        busy: (el) => claims.has(el),                    // is a cursor working on this piece, or on its way to it?
         remove: (a) => { if (!a.dead) kill(a); },
         // a custom job for a free puppet: fn(agent, moveTo, wait) runs as its next job (e.g. a dash out and back).
         // etis-good patch: it works in an ordinary (persistent) swarm too, where the job comes before any building.
         act: (a, fn) => {
-            if (a.dead || a.working || a.job)
+            if (!a.free())
                 return false;
-            a.job = (b) => fn(b, moveTo, wait);
+            a.job = { run: (b) => fn(b, moveTo, wait) };
             return true;
         },
+        // etis-good patch: a job for whoever is free, now or as soon as they are: fn(agent, moveTo, wait), as for act().
+        // One cursor takes it, or with all: true every cursor does, once each; who(agent, i) can say which may.
+        // withdraw() on what this returns ends the offer, and is true if nobody had taken it up.
+        hire: (fn, how) => {
+            const o = { run: (b) => fn(b, moveTo, wait), who: how && how.who, all: !!(how && how.all), taken: new Set() };
+            openings.push(o);
+            return { withdraw: () => {
+                const i = openings.indexOf(o);
+                if (i >= 0)
+                    openings.splice(i, 1);
+                return !o.taken.size;
+            } };
+        },
+        // etis-good patch: a promise for when no build or teardown is under way (at once, if none is)
+        settled: () => new Promise((r) => underWay.size ? whenSettled.push(r) : r()),
         pause: (v) => { warPaused = !!v; },
         wipe,
         form,
@@ -1239,6 +1285,6 @@ function swarmIntro(options = {}) {
 
 window.swarmIntro = swarmIntro;
 window.swarmIntro.at = at;
-Object.assign(window.swarmIntro, { piece, isBuilt, setPiece, allBuilt });
+Object.assign(window.swarmIntro, { piece, isBuilt, setPiece, allBuilt, work });
 window.swarmIntroPreload = preloadScript;
 })();

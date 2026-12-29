@@ -158,7 +158,7 @@
         if (!playing) return;
         var now = performance.now();
         swarm.units().forEach(function (a) {
-          if (a.working || a.job || now < a.nextAct) return;
+          if (!a.free() || now < a.nextAct) return;
           var p = byKind[a.kind], have = partNotes(p), want = Math.min(p.max, 2 + members(p.kind).length * 2 + (p.name === "hats" ? 2 : 0));
           a.nextAct = now + 1300 + Math.random() * 2400;
           if (have.length < want) { var n = spot(p); if (n) swarm.order(a, n, "build"); }
@@ -169,7 +169,7 @@
       field.addEventListener("click", function (e) {
         var cell = e.target.closest(".cell"); if (!cell) return;
         var n = cell.firstChild, now = performance.now(); if (swarm.busy(n)) return;
-        var free = swarm.units().filter(function (a) { return !a.working && !a.job; });
+        var free = swarm.units().filter(function (a) { return a.free(); });
         free.sort(function (x, y) { return (y.kind === n._row.part.kind) - (x.kind === n._row.part.kind); });
         if (free.length) { swarm.order(free[0], n, on(n) ? "unbuild" : "build"); free[0].nextAct = now + 2500; }
       });
