@@ -29,7 +29,6 @@
   var moves = window.MOTION !== false;
   var prev = null;                                             // the previous songs, newest first (null: none to show)
   var state = null, key = "", gen = 0, intro = null, started = false, timer = 0, last = 0, stopped = false;
-  var ring = new Map();                                        // each figure's place in the circle
   var embed = { ctl: null, loading: false, url: null, playing: false, pos: 0, at: 0 }, scatterUntil = 0;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -224,6 +223,7 @@
     })();
     function job(b, moveTo, wait) {
       return (async function () {
+        if (g !== gen) return;                                  // (offered for a page that has since been written again)
         var bar = content.querySelector(".n-bar"), fill = bar && bar.querySelector("i"); if (!fill) { reveal(); return; }
         var r = bar.getBoundingClientRect();
         await go(b, moveTo, r.left + scrollX - 4, r.top + scrollY - 18);
@@ -236,7 +236,7 @@
         await moveTo(b, r.left + scrollX + r.width * at - 4, r.top + scrollY - 18, ms);
         if (g !== gen) return;
         reveal();
-        while (g === gen && state && state.status === "playing") {                         // ...then walk the line
+        while (g === gen && !b.leaving && state && state.status === "playing") {                         // ...then walk the line
           r = bar.getBoundingClientRect(); at = Math.max(0, Math.min(1, where(state) / state.duration));
           await moveTo(b, r.left + scrollX + r.width * at - 4, r.top + scrollY - 18, 480);
           await wait(520);
@@ -298,8 +298,7 @@
 
   function idle(a, now, modeIdle) { return round(a, place(a, now, modeIdle)); }
   function place(a, now, modeIdle) {
-    if (!ring.has(a)) ring.set(a, ring.size);
-    var i = ring.get(a), n = Math.max(ring.size, 8);
+    var k = a.rank(), i = k.i, n = Math.max(k.n, 8);              // its place in the circle
     var frame = content.querySelector(".n-frame");
     if (!frame || !state || state.status !== "playing") return null;                        // nothing playing: whatever these figures usually do
     var r = frame.getBoundingClientRect();
@@ -359,17 +358,17 @@
     var k = keyOf(d), first = !started, changed = k !== key;
     state = d && d.status === "playing" ? d : { status: k }; key = k;
     if (first || changed) {
-      gen++; ring = new Map();
+      gen++;
       write(state);
       if (embed.ctl && !embed.playing && https(state.url) && embed.url !== state.url) { try { embed.ctl.loadEntity(state.url); embed.url = state.url; } catch (e) {} }   // a paused player follows along
       if (first) { started = true; start(); }
-      else if (window.SWARM_PAGE.relaunch && moves) { scatter(); window.SWARM_PAGE.relaunch(); }
+      else if (window.SWARM_PAGE.rebuild && moves) { scatter(); window.SWARM_PAGE.rebuild(); }
       else showCover();
     } else if (state.status === "playing") progress(state);
   }
   window.SWARM_PAGE = {
     targets: "h1, h2, p:not(.n-time)", logo: "doog", idle: idle,                                // (the times come with the line, last)
-    onLaunch: function (i) { intro = i; var g = gen; if (content.querySelector(".n-brick.is-out")) assemble(g); else { showCover(); drawBar(g); } }
+    onBuild: function (i) { intro = i; var g = gen; if (content.querySelector(".n-brick.is-out")) assemble(g); else { showCover(); drawBar(g); } }
   };
   function start() {                                            // the swarm set-up, once there is a page for it to build
     if (!moves) { showCover(); }

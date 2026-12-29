@@ -49,8 +49,10 @@ handles a few routes; everything else is a file. Cloudflare serves `/page` for `
 
 ## Things that bite
 
-- The swarm only builds elements that are visible when it starts; an element added later just appears. A page
-  with nothing to build needs a target (pages use a 2px `#dummy .tgt`), or the swarm ends at once.
+- The swarm only builds elements that are visible when its plan is made (at the start, or by `swarm.plan()`); an
+  element added later just appears. A page with nothing to build says `targets: false`.
+- A swarm lives until `destroy()`. Don't start another to change one: use `swarm.resize(n)`, `swarm.sides(on)` and
+  `swarm.plan({ type })`. A figure's number is `a.rank().i`, which moves up when others leave: don't store it.
 - A figure has a `goal` (`a.goal.x`/`.y`, where it was last sent) and a place (`a.at()` gives `[x, y]`, where it is
   this moment, mid-move or not). To move one frame by frame, use `a.place(x, y)`; don't write its transform.
 - Each piece the swarm builds has a record in the library: `swarmIntro.piece(el)` gives `{ built, owner, armor }`.

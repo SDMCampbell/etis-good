@@ -37,8 +37,6 @@
     .hunt .swarm-intro-cursor[data-kind="samurai"] { --swarm-intro-fg: #FFE27A; } .hunt .swarm-intro-cursor[data-kind="robot"] { --swarm-intro-fg: #39FF7A; }
     .hunt .swarm-intro-cursor[data-kind="wizard"] { --swarm-intro-fg: #C7A6FF; } .hunt .swarm-intro-cursor[data-kind="ninja"] { --swarm-intro-fg: #FF8FA0; }
     .hunt .swarm-intro-cursor[data-kind="cursor"] { --swarm-intro-fg: #5BC8FF; filter: drop-shadow(0 0 4px #5BC8FF); }
-    #dummy { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; }
-    #dummy .tgt { display: block; width: 2px; height: 2px; }   /* the library needs one visible target to start; nothing is ever built here */
     #arena { position: fixed; inset: 0; z-index: 1; cursor: crosshair; }
     /* the core: what the bugs are after */
     #core { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: 190px; padding: 12px 14px; text-align: center; color: var(--text);
@@ -113,7 +111,6 @@
     <p id="banner" aria-live="polite"></p>
   </main>
   <p id="hint"></p>
-  <div id="dummy"><span class="tgt"></span></div>
   <div class="cover" id="motionCover" hidden><p>Bug Hunt is all animation, and your device is set to reduce motion.</p><button type="button" id="motionOn">play it anyway</button></div>
 
   <script>window.MODE = "normal"; window.MOTION = (function () { try { var m = localStorage.getItem("motion"); if (m === "on") return true; if (m === "off") return false; } catch (e) {} return !matchMedia("(prefers-reduced-motion: reduce)").matches; })();</script>
@@ -144,8 +141,7 @@
       };
       var ORDER = ["robot", "wizard", "samurai", "ninja", "cursor"], CAP = 24, chosen = "robot";
       samuraiMode({ scoped: true }); robotMode({ scoped: true }); wizardMode({ scoped: true }); ninjaMode({ scoped: true });
-      var swarm = swarmIntro({ root: "#dummy", targets: ".tgt", logo: false, cursors: 0, skipButton: false, respectReducedMotion: false,
-        persist: true, puppet: true, type: false,
+      var swarm = swarmIntro({ targets: false, respectReducedMotion: false, puppet: true,
         idle: function (a, now) { return behave(a, now); } });
       function units() { return swarm.units(); }
       function centre() { var r = core.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }

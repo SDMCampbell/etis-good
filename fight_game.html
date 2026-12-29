@@ -160,8 +160,7 @@
       var chips = [].slice.call(field.querySelectorAll(".chip"));
       function owner(c) { return swarmIntro.piece(c).owner; }              // whose it is ("g", "r"), or null while it's empty
       samuraiMode({ scoped: true }); robotMode({ scoped: true }); wizardMode({ scoped: true }); ninjaMode({ scoped: true });
-      var swarm = swarmIntro({ root: "#field", targets: ".chip", logo: false, cursors: 0, skipButton: false, respectReducedMotion: false,
-        persist: true, war: true, type: false,
+      var swarm = swarmIntro({ root: "#field", targets: ".chip", respectReducedMotion: false, war: true,
         traits: {
           cursor:  { role: "claim", hp: 2, power: 1, watch: 320, speed: 1.15 },
           samurai: { role: "hunt",  hp: 4, power: 2, watch: 650, speed: 1.1 },

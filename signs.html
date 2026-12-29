@@ -160,8 +160,7 @@
       // ---------- the swarm: puppets that fix whatever differs between the board and the text ----------
       samuraiMode({ scoped: true }); robotMode({ scoped: true }); wizardMode({ scoped: true }); ninjaMode({ scoped: true });
       var N = 24, KINDS = ["samurai", "robot", "wizard", "ninja", "cursor"], fast = { speed: 2 };
-      var swarm = swarmIntro({ root: "#board", targets: ".dot", logo: false, cursors: 0, skipButton: false, respectReducedMotion: false,
-        persist: true, puppet: true, type: false,
+      var swarm = swarmIntro({ root: "#board", targets: ".dot", respectReducedMotion: false, puppet: true,
         traits: { cursor: fast, samurai: fast, robot: fast, wizard: fast, ninja: fast },
         buildPause: function (a) { return a.kind === "samurai" ? 150 : 0; },
         revealPause: function (a) { return a.kind === "samurai" ? 260 : 0; },

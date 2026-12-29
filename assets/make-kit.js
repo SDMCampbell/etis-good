@@ -108,10 +108,10 @@
     }
 
     /* ---------------- the pointer, and each figure's place in the swarm ---------------- */
-    var mouse = null, slots = new Map(), memo = new Map();
+    var mouse = null, memo = new Map();
     addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") mouse = { x: e.clientX, y: e.clientY }; }, { passive: true });
     document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) mouse = null; });
-    function slot(a) { if (!slots.has(a)) slots.set(a, slots.size); return slots.get(a); }
+    function slot(a) { return a.rank().i; }                                   // which of the figures it is
     function mem(a) { var m = memo.get(a); if (!m) memo.set(a, m = {}); return m; }
     function nearMouse(vx, vy, r) { return mouse && Math.hypot(vx - mouse.x, vy - mouse.y) < r; }
     // Head for a spot in the window (vx, vy) at px-per-second, and hold `pose` once there. Asked again before it
@@ -145,7 +145,7 @@
         return go(a, m.safe.x, m.safe.y, 420, "", 120);
       },
       circle: function (a, now) {                                              // wheels around the pointer (or the middle of the window)
-        var i = slot(a), n = Math.max(1, slots.size), c = mouse || { x: innerWidth / 2, y: innerHeight / 2 }, r = 96 + (i % 3) * 30;
+        var i = slot(a), n = a.rank().n, c = mouse || { x: innerWidth / 2, y: innerHeight / 2 }, r = 96 + (i % 3) * 30;
         var ang = i / n * TAU + now * .0011 * (i % 2 ? 1 : -1);
         a.el.dataset.kit = ""; mem(a).tx = null;
         return { x: scrollX + c.x + Math.cos(ang) * r, y: scrollY + c.y + Math.sin(ang) * r * .7, ms: 260, wait: 130 };
@@ -175,7 +175,7 @@
         return go(a, flockAt.x + Math.cos(i * 2.4) * (26 + i * 5), flockAt.y + Math.sin(i * 2.4) * (18 + i * 3), 200, "", 150);
       },
       dance: function (a, now) {                                               // lines up low in the window and dances on the spot
-        var i = slot(a), n = Math.max(1, slots.size), per = Math.min(n, Math.max(3, Math.floor((innerWidth - 80) / 56))), row = Math.floor(i / per), col = i % per;
+        var i = slot(a), n = a.rank().n, per = Math.min(n, Math.max(3, Math.floor((innerWidth - 80) / 56))), row = Math.floor(i / per), col = i % per;
         return go(a, innerWidth / 2 + (col - (per - 1) / 2) * 56, innerHeight - 30 - row * 54, 220, "dance", 300);
       },
       graze: function (a, now, m) {                                            // ambles along the ground, stopping to nibble
@@ -226,7 +226,7 @@
         return go(a, m.post.x, m.post.y, 180, "still", 200);
       },
       chase: function (a, now, m) {                                            // follows the one in front, nose to tail; the leader goes where it likes
-        var i = slot(a), ahead = null; slots.forEach(function (k, b) { if (k === i - 1) ahead = b; });
+        var i = slot(a), ahead = i ? a.rank().all[i - 1] : null;
         if (!ahead || !ahead.el.isConnected) {
           if (!m.lead || now > m.leadT) { m.lead = { x: rnd(60, innerWidth - 60), y: rnd(120, innerHeight - 40) }; m.leadT = now + rnd(1800, 3200); }
           return go(a, m.lead.x, m.lead.y, 170, "", 150);
@@ -392,7 +392,7 @@
     }
 
     return {
-      idle: function (a, now) { slot(a); var m = mem(a), t = IDLE_FN[IDLE](a, now, m); if (!t) { a.el.dataset.kit = ""; m.tx = null; } return t; },
+      idle: function (a, now) { var m = mem(a), t = IDLE_FN[IDLE](a, now, m); if (!t) { a.el.dataset.kit = ""; m.tx = null; } return t; },
       aim: function () { return AIM[ATTACK] === undefined ? 260 : AIM[ATTACK]; },
       finish: function () { return FINISH[ATTACK] === undefined ? 120 : FINISH[ATTACK]; },
       frame: frame, sprite: sprite, attack: ATTACK, idleName: IDLE, particle: PART, emote: EMOTE,

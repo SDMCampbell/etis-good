@@ -126,10 +126,10 @@
   mark();
   buttons.forEach(function (b) { b.onclick = function () { restyle(b.dataset.style); }; });
 
-  // swarm-page.js starts the swarm (and starts it again when the swarm size, "type" or "fight" changes)
+  // swarm-page.js starts the swarm, and has it build the page again when "type" is switched
   window.SWARM_PAGE = {
     targets: "h1,h2,p,a",                        // a page's whole <a> is one piece: built as one, carried as one
-    onLaunch: function (i) { if (settleAll) settleAll(); intro = i; }
+    onBuild: function (i) { if (settleAll) settleAll(); intro = i; }
   };
 
   // Change the layout. The elements stay the same; the stylesheet gives each a new place, and the swarm carries

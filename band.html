@@ -112,8 +112,7 @@
       // ---------- the swarm: puppets that write the parts ----------
       samuraiMode({ scoped: true }); robotMode({ scoped: true }); wizardMode({ scoped: true }); ninjaMode({ scoped: true });
       var fast = { speed: 1.8 }, playing = false, col = 0, stepDur = 60 / 110 / 4;
-      var swarm = swarmIntro({ root: "#field", targets: ".note", logo: false, cursors: 0, skipButton: false, respectReducedMotion: false,
-        persist: true, puppet: true, type: false,
+      var swarm = swarmIntro({ root: "#field", targets: ".note", respectReducedMotion: false, puppet: true,
         traits: { cursor: fast, samurai: fast, robot: fast, wizard: fast, ninja: fast },
         buildPause: function (a) { return a.kind === "samurai" ? 150 : 0; },
         revealPause: function (a) { return a.kind === "samurai" ? 280 : 0; },
