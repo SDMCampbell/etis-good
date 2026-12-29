@@ -3,6 +3,8 @@
 //   /api/listening              GET: {status: "playing", name, artists, album, art, cover, url, progress, duration}
 //                               or {status: "playing", veiled: true, ...} for a track Spotify marks explicit
 //                               or {status: "idle"}  nothing playing, paused, a podcast or an ad
+//                               or {status: "unknown"}  Spotify didn't say (down, too busy, an odd answer): the
+//                               pages leave up what they were showing
 //                               or {status: "off"}   Spotify isn't connected (why: unset, none or expired)
 //   /api/listening/recent       GET: {status: "ok", tracks: [{name, artists, album, art, url, at}, ...]}, the songs
 //                               played before this one, newest first (Spotify's own "recently played" list, so it
@@ -22,7 +24,7 @@
 //
 // What it costs the site: nothing waits on this. The page asks after it has loaded; this Worker remembers
 // Spotify's answer for up to 30 seconds (per Cloudflare location), so Spotify is asked at most about twice a
-// minute from each, however many people are looking. If Spotify is slow, down or says no, the answer is "idle".
+// minute from each, however many people are looking. If Spotify is slow, down or says no, the answer is "unknown".
 //
 // Two permissions are asked for: user-read-currently-playing (what is playing) and user-read-recently-played (the
 // last songs played, for "previous songs" on /now). Nothing else: this can't see playlists or control playback. Nothing from Spotify reaches the page unchecked: text is cut to length and
@@ -73,7 +75,7 @@ async function now(env) {
   if (!memo || t >= memo.until) {
     let body, hold = HOLD;
     try { ({ body, hold = HOLD } = await ask(env)); }
-    catch (err) { console.error("listening: " + (err && err.message)); body = { status: "idle" }; }
+    catch (err) { console.error("listening: " + (err && err.message)); body = { status: "unknown" }; }
     memo = { at: Date.now(), until: Date.now() + hold, body };
   }
   const b = memo.body;
@@ -90,9 +92,10 @@ async function ask(env) {
   if (!res) return { body: { status: "off", why: "expired" }, hold: 60000 };
   if (res.status === 429) {                                  // asked too often: wait as long as Spotify says (5 minutes at most)
     const wait = Math.min(300, Math.max(30, +res.headers.get("retry-after") || 30));
-    return { body: { status: "idle" }, hold: wait * 1000 };
+    return { body: { status: "unknown" }, hold: wait * 1000 };
   }
-  if (res.status !== 200) return { body: { status: "idle" } };        // 204: nothing is playing. Anything else: say nothing.
+  if (res.status === 204) return { body: { status: "idle" } };         // nothing is playing
+  if (res.status !== 200) return { body: { status: "unknown" } };
   const body = shape(await res.json(), env);
   // a new track: the one before it has just joined "previous songs", so that list is asked for afresh
   if (memo && memo.body && memo.body.status === "playing" && (body.status !== "playing" || body.url !== memo.body.url || body.name !== memo.body.name)) recentMemo = null;
@@ -259,5 +262,5 @@ async function callback(env, url) {
 async function disconnect(env, h) {
   await Promise.all([env.MADE.delete("s:auth"), env.MADE.delete("s:access"), env.MADE.delete("s:gone")]);
   access = null; memo = null; recentMemo = null;
-  return h.json({ status: "off", why: "none" });
+  return h.json({ status: "disconnected" });                 // (not "off": that is also the answer when no password is set)
 }

@@ -601,7 +601,9 @@ function swarmIntro(options = {}) {
         a.el.dataset.hp = a.hp;
         a.el.dataset.kind = o.kind;
         a.el.dataset.side = o.team;
-        run(a);
+        // etis-good patch: its first turn waits until the page's own code has finished with it, so whatever the page
+        // adds to the unit after add() (its number, its timers) is there before anything asks for it
+        Promise.resolve().then(() => run(a));
         return a;
     }
     // Unit traits, from options.traits[kind]: role ("claim" | "hunt" | "guard" | "ward" | "raid"), hp, power (damage per

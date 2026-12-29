@@ -24,8 +24,10 @@
     // "sam is listening to" (worker/listening.js; needs the SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET secrets, set
     // in the Cloudflare dashboard, and one sign-in at /listening). "show": a track Spotify marks explicit shows
     // like any other. "veil": it shows as "something explicit", with no title, artist, cover or link.
-    "LISTENING_EXPLICIT": "show"
+    "LISTENING_EXPLICIT": "show",
     // Slop City's deploy counts (worker/apps.js) need the CF_API_TOKEN and CF_ACCOUNT_ID secrets, set in the
-    // Cloudflare dashboard. Only custom domains under the site's own domain are counted.
+    // Cloudflare dashboard. Only custom domains under the site's own domain are counted. That domain is named here,
+    // because a visitor may have come by another address (the site's workers.dev one).
+    "APPS_DOMAIN": "dooged.com"
   }
 }

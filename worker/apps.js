@@ -9,8 +9,8 @@
 //                   {status: "off", why: "unset"} when the token below isn't set, and the page shows nothing new.
 //
 // How: one call lists the account's custom domains (each hostname and the Worker behind it), one lists its Workers
-// (to get each one's tag), then one call per app lists its builds. Only hostnames under the site's own domain are
-// kept. The answer is kept in the MADE store and reused for 10 minutes. After that the next visitor still gets it at
+// (to get each one's tag), then one call per app lists its builds. Only hostnames under the site's own domain
+// (APPS_DOMAIN in wrangler.jsonc, whichever address the visitor used) are kept. The answer is kept in the MADE store and reused for 10 minutes. After that the next visitor still gets it at
 // once while a fresh one is fetched in the background; but an answer more than an hour old (after a quiet spell) is
 // not shown while a fresh one can be had: the request waits for it, 3 seconds at most. About 9 calls to Cloudflare's
 // API per refresh, so at most about 1,300 a day, far under its limits; one write to the store per refresh.

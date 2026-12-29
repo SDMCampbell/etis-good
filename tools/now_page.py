@@ -2,6 +2,7 @@
   - the build: frame of bricks, cover shown whole, the progress line last, no figure over the cover;
   - "previous songs": rows, links, covers waiting for their words, the song playing now not listed;
   - a track change with Spotify's player open (same player kept, the song that ended goes on top);
+  - a check that fails: the page keeps the track, until it must be over;
   - nothing playing, an old connection ("scope"), failures, a slow list, animation off, hostile text;
   - each figure mode.
 Needs the local server (see common.py). Screenshots go to tools/out/.
@@ -71,7 +72,23 @@ async def main():
                      + ([] if d["first"] and d["first"][0] == T["name"] else ["ended song not on top"]) + pg.errs[:2])
         await pg.context.close()
 
-        # 5. other states
+        # 5. a check that fails isn't a track change: the page stays, until the track must be over
+        for label, bad in [("Spotify doesn't say", {"status": "unknown"}), ("the request fails", "500")]:
+            pg = await open_page(b, "/now.html", listening=T, recent=RECENT); await skip_intro(pg, 1500, 1000)
+            await pg.evaluate("window.__title = document.querySelector('.n-title')")
+            pg.answers["listening"] = bad
+            await pg.evaluate("window.__now.ask()"); await pg.wait_for_timeout(800)
+            same = await pg.evaluate("document.querySelector('.n-title') === window.__title && window.__now.state().status === 'playing'")
+            await pg.evaluate("window.__now.state().seen -= 600000; window.__now.ask()"); await pg.wait_for_timeout(5500)
+            gone = await pg.evaluate("document.querySelector('.n-title').textContent")
+            pg.answers["listening"] = {"status": "idle"}
+            await pg.evaluate("window.__now.ask()"); await pg.wait_for_timeout(5500)
+            idle = await pg.evaluate("document.querySelector('.n-title').textContent")
+            ok &= report("a failed check: " + label, ([] if same else ["page rewritten"]) + ([] if gone.startswith("can't tell") else ["after the track: " + gone])
+                         + ([] if idle.startswith("nothing") else ["once Spotify answers: " + idle]) + pg.errs[:2])
+            await pg.context.close()
+
+        # 6. other states
         hostile = {"status": "ok", "tracks": [{"name": "<img src=x onerror=alert(1)>", "artists": ["<b>x</b>", 5, None], "art": "javascript:alert(1)", "url": "http://open.spotify.com/x", "at": "bad"},
                                               {"name": None}, {}, {"veiled": True, "at": NOW_MS}, {"name": "Fine", "artists": ["A"], "at": NOW_MS - 120000}]}
         cases = [("nothing playing", {"status": "idle"}, RECENT, {}, lambda d: d["rows"] and d["logoInList"]),

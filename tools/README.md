@@ -63,7 +63,7 @@ API calls it makes (custom domains, Workers, builds), with a made-up token. From
 
 ```
 node tools/fake_cloudflare.mjs
-npx wrangler dev --port 8787 --var MAKER:mock --var CF_API_URL:http://127.0.0.1:8898 --var CF_API_TOKEN:test-token --var CF_ACCOUNT_ID:acct --var APPS_DOMAIN:dooged.com
+npx wrangler dev --port 8787 --var MAKER:mock --var CF_API_URL:http://127.0.0.1:8898 --var CF_API_TOKEN:test-token --var CF_ACCOUNT_ID:acct
 python3 tools/worker_apps.py
 ```
 

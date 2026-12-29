@@ -110,7 +110,7 @@ async function request(env, model, max_tokens, system, content, schema) {
   if (!res.ok) throw new Error("the AI answered " + res.status + ": " + (await res.text()).slice(0, 300));
   const data = await res.json(), usage = data.usage || {};
   const cost = { model, in: +usage.input_tokens || 0, out: +usage.output_tokens || 0, ms: Date.now() - began };
-  if (data.stop_reason === "refusal") return { answer: { ok: false, why: "offensive" }, cost };
+  if (data.stop_reason === "refusal") return { answer: { ok: false, why: "declined" }, cost };   // (the AI wouldn't answer: that says nothing certain about the word)
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const from = text.indexOf("{"), to = text.lastIndexOf("}");
   if (from < 0 || to <= from) throw new Error("the AI's answer had no JSON in it");

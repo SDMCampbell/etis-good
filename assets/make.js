@@ -196,6 +196,7 @@
   /* ---------------- the loader on /make/<word> ---------------- */
   var SORRY = {
     offensive: "not that one.",
+    declined: "the ai wouldn't draw that one today. another word might do, or this one again tomorrow.",
     brand: "that's somebody's brand or character, and everything here is an original design.",
     person: "no real people.",
     notword: "that isn't a word. it has to be a real thing, like snakes.",

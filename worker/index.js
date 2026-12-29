@@ -133,6 +133,12 @@ async function api(raw, req, env) {
       if (cost) fresh.cost = cost;
       return keep(env, key, { status: "ready", word: key, ...stamp, first: stored.first || stored.made, remade: (+stored.remade || 0) + 1, ...fresh });
     }
+    // the AI wouldn't answer at all, which can happen with a harmless word: remembered for a day, then it can be tried again
+    if (answer && answer.ok === false && answer.why === "declined") {
+      const no = { status: "refused", word, why: "declined", ...(cost && { cost }) };
+      await put(env, word, no, { expirationTtl: 86400 });
+      return json(no);
+    }
     if (answer && answer.ok === false) return keep(env, word, { status: "refused", word, why: refusal(answer.why), ...(cost && { cost }) });
     const icon = check(answer);
     if (!icon) throw new Error("the drawing didn't pass the checks");
@@ -184,10 +190,10 @@ function visitor(req, day) { return hash((req.headers.get("cf-connecting-ip") ||
 // carries when it was last made (t, in milliseconds), so the list can be put in that order the same way.
 const KIND = { ready: "i", alias: "a", refused: "r" };
 const madeAt = (v) => (v.at && Date.parse(v.at)) || (/^\d{4}-\d\d-\d\d$/.test(v.made || "") && Date.parse(v.made + "T00:00:00Z")) || 0;
-function put(env, word, value) {
+function put(env, word, value, life) {
   const metadata = { k: KIND[value.status] || "r" };
   if (metadata.k === "i") metadata.t = madeAt(value);
-  return env.MADE.put("w:" + word, JSON.stringify(value), { metadata });
+  return env.MADE.put("w:" + word, JSON.stringify(value), { metadata, ...life });
 }
 async function keep(env, word, value) { await put(env, word, value); return json(value); }
 

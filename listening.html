@@ -89,8 +89,9 @@
           state.classList.toggle("is-no", d.status === "off" && d.why === "expired");
           if (d.status === "playing") state.textContent = "connected. playing now: " + (d.veiled ? "something explicit (shown without its name)" : d.name + (d.artists && d.artists.length ? " · " + d.artists.join(", ") : ""));
           else if (d.status === "idle") state.textContent = "connected. nothing is playing right now.";
+          else if (d.status === "unknown") state.textContent = "connected, but Spotify isn't answering right now.";
           else state.textContent = WHY[d.why] || "not connected.";
-          if (d.status === "playing" || d.status === "idle") checkPrev(); else prevState.hidden = true;
+          if (d.status === "playing" || d.status === "idle" || d.status === "unknown") checkPrev(); else prevState.hidden = true;
         }).catch(function () { state.textContent = "couldn't reach the site's Worker."; state.classList.add("is-no"); });
       }
       // "previous songs" needs a second permission: a connection made before it was asked for has to be made again
@@ -121,7 +122,7 @@
         fetch("/api/listening/" + what, { method: "POST", headers: { "x-remake-key": key } }).then(function (r) { return r.json(); }).then(function (d) {
           if (d.status === "go" && /^https?:\/\//.test(d.url)) { tell("over to Spotify…"); location.href = d.url; return; }
           busy(false);
-          if (what === "disconnect" && d.status === "off") { keyBox.value = ""; tell("disconnected. the chip is off the site."); check(); return; }
+          if (d.status === "disconnected") { keyBox.value = ""; tell("disconnected. the chip is off the site."); check(); return; }
           tell(SAID[d.status] || d.message || "that didn't work.", true);
           if (d.status === "denied") { keyBox.select(); keyBox.focus(); }
         }).catch(function () { busy(false); tell("couldn't reach the site's Worker.", true); });

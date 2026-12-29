@@ -72,7 +72,7 @@ try:
     check("playing", a.get("status") == "playing" and a.get("name") == "Sample Track", a)
     check("answer held (Spotify not asked again)", state()["calls"]["playing"] == c0, state()["calls"])
     for label, kw, want in [("paused", dict(mode="paused"), "idle"), ("nothing playing", dict(mode="nothing"), "idle"), ("podcast", dict(mode="episode"), "idle"),
-                            ("ad", dict(mode="ad"), "idle"), ("Spotify 500", dict(mode="500"), "idle"), ("not JSON", dict(mode="garbage"), "idle")]:
+                            ("ad", dict(mode="ad"), "idle"), ("Spotify 500", dict(mode="500"), "unknown"), ("asked too often", dict(mode="429"), "unknown"), ("not JSON", dict(mode="garbage"), "unknown")]:
         fake(**{**BASE, **kw}); fresh(); d = now(); check("listening: " + label, d.get("status") == want, d)
     fake(**{**BASE, "item": {"name": "<img src=x>" + "A" * 400, "explicit": False, "duration_ms": 1000, "artists": [{"name": "<b>x</b>"}, None],
                              "album": {"name": "x", "images": [{"url": "javascript:alert(1)", "width": 300}, {"url": "https://evil.example/a.png", "width": 300}]},
@@ -93,8 +93,8 @@ try:
 
     # disconnecting
     fake(**BASE, recent=REC); connect()
-    req(W + "/api/listening/disconnect", {}, OWNER, "POST")
-    check("disconnect", now().get("status") == "off" and recent().get("status") == "off", [now(), recent()])
+    d = req(W + "/api/listening/disconnect", {}, OWNER, "POST")
+    check("disconnect", d.get("status") == "disconnected" and now().get("status") == "off" and recent().get("status") == "off", [d, now(), recent()])
 finally:
     restore()
 sys.exit(0 if OK[0] else 1)

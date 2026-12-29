@@ -4,14 +4,15 @@
 //
 // Nothing waits on it. The page builds as usual; this asks the Worker (/api/listening, see worker/listening.js)
 // on the side and shows the chip only if something is playing. Nothing playing, a pause, a podcast, Spotify not
-// connected, or the request failing all look the same to a visitor: no chip.
+// connected, or a first request that fails all look the same to a visitor: no chip. A later request that fails
+// leaves the chip up until half a minute after its track is due to end.
 //
 // It asks again when the track is due to end, or every 30 seconds while one plays (every minute while nothing
 // does), and not at all while the tab is hidden or if Spotify was never connected.
 // A track Spotify marks explicit arrives with no name (veiled), and the chip says "something explicit".
 // Everything from the Worker is written with textContent / setAttribute, never as HTML.
 (function () {
-  var chip = null, parts = null, timer = 0, last = 0, key = null, stopped = false;
+  var chip = null, parts = null, timer = 0, last = 0, key = null, until = 0, stopped = false;
   var moves = window.MOTION !== false;
 
   function make() {
@@ -82,6 +83,7 @@
       setTimeout(function () { if (!chip.classList.contains("is-on")) chip.hidden = true; }, moves ? 400 : 0);
       return;
     }
+    until = Date.now() + (d.duration ? d.duration - d.progress : 300000) + 30000;
     var k = d.veiled ? "veiled" : [d.name, [].concat(d.artists || []).join("|"), d.url].join("\n");
     if (k !== key) { key = k; draw(d); }
     if (chip.hidden) { chip.hidden = false; void chip.offsetWidth; }
@@ -97,12 +99,15 @@
     // a preview with no Worker behind it can stand in for one by setting window.LISTENING_MOCK
     var got = window.LISTENING_MOCK ? Promise.resolve(window.LISTENING_MOCK()) : fetch("/api/listening", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; });
     got.then(function (d) {
+      if (!d || !/^(playing|idle|off)$/.test(d.status)) return unsure(60000);
       show(d);
       if (d && d.status === "off") { stopped = true; return; }               // never connected: don't keep asking
       if (d && d.status === "playing") again(d.duration ? Math.max(5000, Math.min(30000, d.duration - d.progress + 2000)) : 30000);
-      else again(d ? 60000 : 120000);
-    }).catch(function () { show(null); again(120000); });
+      else again(60000);
+    }).catch(function () { unsure(120000); });
   }
+  // no answer, or Spotify didn't say: what was showing stays, unless its track must be over by now
+  function unsure(ms) { if (key === null || Date.now() > until) show(null); again(ms); }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) clearTimeout(timer);
     else if (!stopped) again(Date.now() - last > 10000 ? 0 : 10000);

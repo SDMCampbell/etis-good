@@ -13,7 +13,8 @@
 //   - under it, "previous songs": the songs Sam played before this one, newest first, from Spotify's own list
 //     (/api/listening/recent), each a link to the song on Spotify. The swarm builds each row's words; its cover
 //     appears, whole, when they are up. Asked for when the page opens and again whenever the track changes.
-//   - when the track changes (or stops, or starts) the page is written again and the swarm builds it again.
+//   - when the track changes (or stops, or starts) the page is written again and the swarm builds it again. An
+//     answer that never came isn't a change: the page stays as it is.
 //   - "play it here" loads Spotify's embedded player below, on demand. While the visitor's player plays, the
 //     figures march round the cover's frame quickly and bob; paused, they stop where they stand; when the visitor jumps
 //     to another point in the track, they leap outwards and come back. Before the player is opened they march slowly while Sam's
@@ -34,7 +35,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function https(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : null; }
   function clock(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
-  function keyOf(d) { return !d || d.status !== "playing" ? "idle" : d.veiled ? "veiled" : [d.name, [].concat(d.artists || []).join("|"), d.url].join("\n"); }
+  function keyOf(d) { return !d || d.status === "unknown" ? "unknown" : d.status !== "playing" ? "idle" : d.veiled ? "veiled" : [d.name, [].concat(d.artists || []).join("|"), d.url].join("\n"); }
   function where(d) { return d.duration ? Math.min(d.duration, d.progress + (Date.now() - d.seen)) : 0; }
 
   /* ---------------- writing the page ---------------- */
@@ -44,8 +45,9 @@
     var top = document.createDocumentFragment();
     if (!d || d.status !== "playing") {
       top.appendChild(el("p", "n-label", "now playing"));
-      top.appendChild(el("h1", "n-title", "nothing, right now"));
-      top.appendChild(el("p", "n-by", "sam isn't listening to anything at the moment. this page fills in when he is."));
+      var unsure = !d || d.status === "unknown";
+      top.appendChild(el("h1", "n-title", unsure ? "can't tell, right now" : "nothing, right now"));
+      top.appendChild(el("p", "n-by", unsure ? "spotify hasn't said what sam is listening to. this page fills in when it does." : "sam isn't listening to anything at the moment. this page fills in when he is."));
       content.insertBefore(top, slot);
       slot.hidden = !embed.ctl;
       writePrev(d, true);
@@ -352,10 +354,18 @@
   }
 
   /* ---------------- asking, and starting the swarm ---------------- */
+  // An answer that says something, or, when none came (a failed request, or Spotify didn't say), what to go on
+  // showing: the track that was playing, until half a minute after it is due to end; after that, "unknown".
+  function known(d) {
+    if (d && (d.status === "playing" || d.status === "idle" || d.status === "off")) return d;
+    if (state && state.status === "playing" && Date.now() - state.seen < (state.duration ? state.duration - state.progress : 300000) + 30000) return state;
+    return state && state.status === "idle" ? state : { status: "unknown" };
+  }
   function show(d) {
+    if (d && d === state) return;                               // (nothing new was learned)
     if (d && d.status === "playing") d.seen = Date.now();
     var k = keyOf(d), first = !started, changed = k !== key;
-    state = d && d.status === "playing" ? d : { status: "idle" }; key = k;
+    state = d && d.status === "playing" ? d : { status: k }; key = k;
     if (first || changed) {
       gen++; ring = new Map();
       write(state);
@@ -395,7 +405,7 @@
     var got = window.LISTENING_MOCK ? Promise.resolve(window.LISTENING_MOCK()) : fetch("/api/listening", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; });
     var late = setTimeout(function () { if (!started) show(null); }, 2500);                 // a slow answer doesn't hold the page up
     got.then(function (d) {
-      clearTimeout(late);
+      clearTimeout(late); d = known(d);
       var before = state, changing = started && keyOf(d) !== key;
       // the list before the page is written: on the first load (a second at most), and when the track changes
       // (after a moment, so Spotify has added the song that just ended; five seconds at most)
@@ -407,16 +417,17 @@
         return d;
       });
     }).then(function (d) {
+      var held = d === state;
       show(d);
-      if (d && d.status === "off") { stopped = true; return; }
-      if (d && d.status === "playing") again(d.duration ? Math.max(5000, Math.min(30000, d.duration - d.progress + 2000)) : 30000);
-      else again(d ? 60000 : 120000);
-    }).catch(function () { clearTimeout(late); show(null); again(120000); });
+      if (d.status === "off") { stopped = true; return; }
+      if (d.status === "playing" && !held) again(d.duration ? Math.max(5000, Math.min(30000, d.duration - d.progress + 2000)) : 30000);
+      else again(60000);
+    }).catch(function () { clearTimeout(late); show(known(null)); again(120000); });
   }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) clearTimeout(timer);
     else if (!stopped) { again(Date.now() - last > 10000 ? 0 : 10000); if (state && state.status === "playing") progress(state); }
   });
-  window.__now = { pointer: function () { return pointer; }, show: show, state: function () { return state; }, embed: embed, scatter: function () { scatterUntil = performance.now() + 900; } };   // test hook
+  window.__now = { pointer: function () { return pointer; }, show: show, ask: ask, state: function () { return state; }, embed: embed, scatter: function () { scatterUntil = performance.now() + 900; } };   // test hook
   ask();
 })();
