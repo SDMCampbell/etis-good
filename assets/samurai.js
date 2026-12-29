@@ -308,9 +308,10 @@
         } else if (m.attributeName === "class") {
           var t = m.target;
           if (t.classList.contains("swarm-intro-box") && t.classList.contains("is-done") && t._samurai) { t._samurai.classList.remove("slash", "rev"); if (t._samurai._iaiBox === t) t._samurai._iaiBox = null; t._samurai = null; }   // sword back in its sheath
-        } else if (m.attributeName === "data-swarm-intro-pending" && !m.target.hasAttribute("data-swarm-intro-pending") && (!SEL || mine(m.target._by))) cut(m.target);
+        }
       });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style", "data-swarm-intro-pending"] });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style"] });
+    document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built" && (!SEL || mine(e.detail.by))) cut(e.target); });
     wake();
   };
 })();

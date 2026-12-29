@@ -157,6 +157,8 @@
         panel(col, row, 1, 1, "", null); panel(23 - col, row, 1, 1, "", null);
       }
 
+      var chips = [].slice.call(field.querySelectorAll(".chip"));
+      function owner(c) { return swarmIntro.piece(c).owner; }              // whose it is ("g", "r"), or null while it's empty
       samuraiMode({ scoped: true }); robotMode({ scoped: true }); wizardMode({ scoped: true }); ninjaMode({ scoped: true });
       var swarm = swarmIntro({ root: "#field", targets: ".chip", logo: false, cursors: 0, skipButton: false, respectReducedMotion: false,
         persist: true, war: true, type: false,
@@ -173,16 +175,17 @@
         onDeath: burst,
         // a keep can't be touched while its side still holds two of its four towers
         sealed: function (el) {
-          if (!el.classList.contains("keep") || !el.dataset.owner) return false;
-          return field.querySelectorAll('.chip.tower[data-start="' + el.dataset.start + '"][data-owner="' + el.dataset.start + '"]:not([data-swarm-intro-pending])').length >= 2;
+          if (!el.classList.contains("keep") || !swarmIntro.isBuilt(el)) return false;
+          var side = el.dataset.start;
+          return chips.filter(function (c) { return c.classList.contains("tower") && c.dataset.start === side && owner(c) === side; }).length >= 2;
         } });
       // the fortresses start built, in their side's colour
       var ARMOR = { keep: 4, tower: 2 };
-      function arm(c) { var k = c.classList.contains("keep") ? "keep" : c.classList.contains("tower") ? "tower" : ""; if (k) c.dataset.armor = ARMOR[k]; c.classList.remove("cracked"); }
-      field.querySelectorAll(".chip[data-start]").forEach(function (c) { c.dataset.owner = c.dataset.start; c.removeAttribute("data-swarm-intro-pending"); arm(c); });
+      function fullArmor(c) { return ARMOR[c.classList.contains("keep") ? "keep" : c.classList.contains("tower") ? "tower" : ""] || null; }
+      function raise(c) { swarmIntro.setPiece(c, { built: true, owner: c.dataset.start, armor: fullArmor(c) }); }
+      field.querySelectorAll(".chip[data-start]").forEach(raise);
       // a piece that's lost armour shows it
-      new MutationObserver(function (ms) { ms.forEach(function (m) { var c = m.target; var k = c.classList.contains("keep") ? 4 : 2; c.classList.toggle("cracked", +c.dataset.armor < k); }); })
-        .observe(field, { subtree: true, attributes: true, attributeFilter: ["data-armor"] });
+      field.addEventListener("swarm:piece", function (e) { var left = e.detail.armor; e.target.classList.toggle("cracked", left !== null && left < fullArmor(e.target)); });
 
       function burst(a, x, y) {
         var w = document.querySelector(".swarm-intro-world"); if (!w) return;
@@ -205,7 +208,7 @@
       var roundOver = false, rounds = { g: 0, r: 0 }, NAME = { g: "GREEN", r: "RED" };
       setInterval(function () {
         if (roundOver) return;
-        ["g", "r"].forEach(function (side) { if (!roundOver && keeps[side].dataset.owner !== side) victory(side === "g" ? "r" : "g"); });
+        ["g", "r"].forEach(function (side) { if (!roundOver && owner(keeps[side]) !== side) victory(side === "g" ? "r" : "g"); });
       }, 200);
       function victory(win) {
         var lose = win === "g" ? "r" : "g";
@@ -217,11 +220,11 @@
         cap.textContent = NAME[lose].toLowerCase() + " keep has fallen · round " + (rounds.g + rounds.r);
         cap.classList.add("on");
         // the loser's panels glitch and collapse, one after another
-        var theirs = [].slice.call(field.querySelectorAll('.chip[data-owner="' + lose + '"]')).sort(function () { return Math.random() - .5; });
+        var theirs = chips.filter(function (c) { return owner(c) === lose; }).sort(function () { return Math.random() - .5; });
         theirs.forEach(function (c, i) {
           setTimeout(function () {
             c.classList.add("collapse");
-            setTimeout(function () { c.setAttribute("data-swarm-intro-pending", ""); delete c.dataset.owner; c.classList.remove("collapse"); }, 500);
+            setTimeout(function () { swarmIntro.setPiece(c, { built: false }); c.classList.remove("collapse"); }, 500);
           }, 300 + i * 28);
         });
         setTimeout(function () { swarm.form(letters(NAME[win], "WINS"), win); }, 900);
@@ -246,12 +249,12 @@
       function nextRound() {
         swarm.clear();
         document.getElementById("caption").classList.remove("on");
-        field.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("data-swarm-intro-pending", ""); delete c.dataset.owner; delete c.dataset.shield; delete c.dataset.armor; });
+        chips.forEach(function (c) { swarmIntro.setPiece(c, { built: false, armor: null }); delete c.dataset.shield; });
         // both fortresses rise again, from the keeps outwards
         var fort = [].slice.call(field.querySelectorAll(".chip[data-start]")).sort(function (x, y) { return y.dataset.prio - x.dataset.prio; });
         fort.forEach(function (c, i) {
           setTimeout(function () {
-            c.dataset.owner = c.dataset.start; c.removeAttribute("data-swarm-intro-pending"); arm(c);
+            raise(c);
             c.classList.add("rise"); setTimeout(function () { c.classList.remove("rise"); }, 600);
           }, 200 + Math.floor(i / 2) * 45);
         });
@@ -302,7 +305,7 @@
       }
       document.getElementById("reset").onclick = function () { location.reload(); };
 
-      function owned(side) { return field.querySelectorAll('.chip[data-owner="' + side + '"]:not([data-swarm-intro-pending])').length; }
+      function owned(side) { return chips.filter(function (c) { return owner(c) === side; }).length; }
       setInterval(function () {
         var g = owned("g"), r = owned("r");
         document.getElementById("gs").textContent = g; document.getElementById("rs").textContent = r;

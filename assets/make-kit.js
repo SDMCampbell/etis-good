@@ -350,15 +350,14 @@
     var boxes = new Map(), state = new Map();
     new MutationObserver(function (list) {
       list.forEach(function (m) {
-        if (m.type === "attributes") {                                           // a piece of the page has just appeared: a last flourish over it
-          var e = m.target; if (e.hasAttribute("data-swarm-intro-pending") || !e._by) return;
-          var r = e.getBoundingClientRect(), n = clamp(Math.round(r.width / 40), 3, 9);
-          for (var i = 0; i < n; i++) emit({ x: scrollX + r.left + rnd(0, Math.min(r.width, 460)), y: scrollY + r.top + rnd(0, r.height), vy: RISES[PART] ? -rnd(30, 70) : rnd(-20, 20), vx: rnd(-20, 20), life: rnd(.4, .7), size: rnd(2, 3.4), spin: rnd(-3, 3) });
-          return;
-        }
         m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-box") && n._cursor) boxes.set(n._cursor, n); });
       });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-swarm-intro-pending"] });
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("swarm:piece", function (e) {                      // a figure has just built a piece of the page: a last flourish over it
+      if (e.detail.what !== "built" || !e.detail.by) return;
+      var r = e.target.getBoundingClientRect(), n = clamp(Math.round(r.width / 40), 3, 9);
+      for (var i = 0; i < n; i++) emit({ x: scrollX + r.left + rnd(0, Math.min(r.width, 460)), y: scrollY + r.top + rnd(0, r.height), vy: RISES[PART] ? -rnd(30, 70) : rnd(-20, 20), vx: rnd(-20, 20), life: rnd(.4, .7), size: rnd(2, 3.4), spin: rnd(-3, 3) });
+    });
 
     function sprite(c, s, now, dt) {
       var k = state.get(c); if (!k) state.set(c, k = { seed: Math.random() * 1000 });

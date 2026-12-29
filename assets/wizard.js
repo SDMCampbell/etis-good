@@ -235,9 +235,10 @@
         } else if (m.attributeName === "class") {
           var t = m.target;
           if (t.classList.contains("swarm-intro-box") && t.classList.contains("is-done") && t._wizard) { t._wizard._box = null; t._wizard = null; }
-        } else if (m.attributeName === "data-swarm-intro-pending" && !m.target.hasAttribute("data-swarm-intro-pending") && (!SEL || mine(m.target._by))) conjured(m.target);
+        }
       });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style", "data-swarm-intro-pending"] });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "style"] });
+    document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built" && (!SEL || mine(e.detail.by))) conjured(e.target); });
     wake();
   };
 })();

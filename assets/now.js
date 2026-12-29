@@ -217,7 +217,8 @@
     var t0 = performance.now();
     (function ready() {                                       // wait for the rest of the page (15 seconds at most)
       if (g !== gen) return;
-      if (content.querySelector(".now [data-swarm-intro-pending]") && performance.now() - t0 < 15000) { setTimeout(ready, 150); return; }   // (not "previous songs": that may be off screen)
+      var top = content.querySelector(".now");
+      if (top && !swarmIntro.allBuilt(top) && performance.now() - t0 < 15000) { setTimeout(ready, 150); return; }   // (not "previous songs": that may be off screen)
       if (!intro || !intro.act || !state || !state.duration) { reveal(); return; }
       var mine = intro, tries = 0;
       (function hire() {

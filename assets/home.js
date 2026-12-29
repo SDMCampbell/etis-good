@@ -169,7 +169,7 @@
       var before = els.map(function (e) { return e.getBoundingClientRect(); });
       apply(next);
       els.forEach(function (e, i) {
-        if (e.hasAttribute("data-swarm-intro-pending")) return;                 // not built yet
+        if (window.swarmIntro && !swarmIntro.isBuilt(e)) return;                 // not built yet
         var a = before[i], b = e.getBoundingClientRect();
         if (!b.width) return;                                                   // not part of this layout
         if (!a.width) { if (e.animate) e.animate([{ opacity: 0 }, { opacity: 1 }], 400); return; }   // new to it

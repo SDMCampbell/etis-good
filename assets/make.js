@@ -168,9 +168,9 @@
     new MutationObserver(function (list) {
       list.forEach(function (m) {
         if (m.type === "childList") m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.classList.contains("swarm-intro-cursor")) wake(); });
-        else if (!m.target.hasAttribute("data-swarm-intro-pending")) lit(m.target);
       });
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-swarm-intro-pending"] });
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("swarm:piece", function (e) { if (e.detail.what === "built") lit(e.target); });
     wake();
   };
 

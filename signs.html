@@ -137,7 +137,7 @@
           px.appendChild(d); board.appendChild(px); dots[r].push(d);
         }
       }
-      function lit(d) { return !d.hasAttribute("data-swarm-intro-pending"); }
+      function lit(d) { return swarmIntro.isBuilt(d); }
       // text -> up to two lines of ten characters (split at a space when there is one), each centred
       function clean(t) { return (t || "").toUpperCase().replace(/[♥❤]/g, "*").split("").map(function (ch) { return F[ch] ? ch : " "; }).join("").replace(/\s+/g, " ").trim().slice(0, 20); }
       function lines(t) {
@@ -154,7 +154,7 @@
             F[ch].split(" ").forEach(function (bits, y) { for (var x = 0; x < 5; x++) if (bits[x] === "1") want[y0 + y][x0 + i * 6 + x] = 1; });
           });
         });
-        if (!MOTION) dots.forEach(function (row, r) { row.forEach(function (d, c) { want[r][c] ? d.removeAttribute("data-swarm-intro-pending") : d.setAttribute("data-swarm-intro-pending", ""); }); });
+        if (!MOTION) dots.forEach(function (row, r) { row.forEach(function (d, c) { swarmIntro.setPiece(d, { built: !!want[r][c] }); }); });
       }
 
       // ---------- the swarm: puppets that fix whatever differs between the board and the text ----------
@@ -176,14 +176,13 @@
         var a = swarm.add({ kind: KINDS[i % KINDS.length], team: "g", x: i % 2 ? -24 : innerWidth + 24, y: Math.random() * innerHeight });
         if (a) a.n = i;
       }
-      new MutationObserver(function (ms) { ms.forEach(function (m) { m.target._busy = 0; }); }).observe(board, { subtree: true, attributes: true, attributeFilter: ["data-swarm-intro-pending"] });
       // every moment: each free unit takes the nearest pixel that's wrong
       setInterval(function () {
         if (tracing) return;
-        var now = performance.now(), free = swarm.units().filter(function (a) { return !a.working && !a.job; });
+        var free = swarm.units().filter(function (a) { return !a.working && !a.job; });
         if (!free.length) return;
         var todo = [];
-        for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) { var d = dots[r][c]; if (!!want[r][c] !== lit(d) && !(d._busy > now)) todo.push(d); }
+        for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) { var d = dots[r][c]; if (!!want[r][c] !== lit(d) && !swarm.busy(d)) todo.push(d); }
         if (!todo.length) return;
         var b = board.getBoundingClientRect(), cw = b.width / COLS, ch = b.height / ROWS;
         free.forEach(function (a) {
@@ -191,7 +190,7 @@
           var p = a.at(), best = 0, bd = 1e9;
           for (var i = 0; i < todo.length; i++) { var d = todo[i], dist = Math.hypot(b.left + d._c * cw - p[0], b.top + d._r * ch - p[1]); if (dist < bd) { bd = dist; best = i; } }
           var dot = todo.splice(best, 1)[0];
-          if (swarm.order(a, dot, want[dot._r][dot._c] ? "build" : "unbuild")) dot._busy = now + 6000;
+          swarm.order(a, dot, want[dot._r][dot._c] ? "build" : "unbuild");
         });
       }, 120);
 

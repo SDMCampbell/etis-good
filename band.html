@@ -106,7 +106,7 @@
           cell.appendChild(note); field.appendChild(cell); r.cells.push(cell); r.notes.push(note);
         }
       });
-      function on(n) { return !n.hasAttribute("data-swarm-intro-pending"); }
+      function on(n) { return swarmIntro.isBuilt(n); }
       function partNotes(p) { var out = []; p.rows.forEach(function (r) { r.notes.forEach(function (n) { if (on(n)) out.push(n); }); }); return out; }
 
       // ---------- the swarm: puppets that write the parts ----------
@@ -145,14 +145,13 @@
         });
       }
       // a place for a new note: weighted towards where that sound usually falls; one note per step for bass and lead
-      function spot(p, now) {
+      function spot(p) {
         var taken = {}; if (p.mono) partNotes(p).forEach(function (n) { taken[n._step] = 1; });
         var opts = [], total = 0;
-        p.rows.forEach(function (r) { r.notes.forEach(function (n, s) { if (on(n) || n._busy > now || taken[s]) return; total += r.w[s]; opts.push([n, r.w[s]]); }); });
+        p.rows.forEach(function (r) { r.notes.forEach(function (n, s) { if (on(n) || swarm.busy(n) || taken[s]) return; total += r.w[s]; opts.push([n, r.w[s]]); }); });
         var x = Math.random() * total; for (var i = 0; i < opts.length; i++) { x -= opts[i][1]; if (x <= 0) return opts[i][0]; }
         return null;
       }
-      function send(a, n, how, now) { if (swarm.order(a, n, how)) { n._busy = now + 5000; return true; } return false; }
       // each free player, every couple of seconds: fill its part up to a size that grows with the section, then keep
       // it moving by taking a note out now and then (the next turn puts a new one somewhere else)
       setInterval(function () {
@@ -162,20 +161,19 @@
           if (a.working || a.job || now < a.nextAct) return;
           var p = byKind[a.kind], have = partNotes(p), want = Math.min(p.max, 2 + members(p.kind).length * 2 + (p.name === "hats" ? 2 : 0));
           a.nextAct = now + 1300 + Math.random() * 2400;
-          if (have.length < want) { var n = spot(p, now); if (n) send(a, n, "build", now); }
-          else if (Math.random() < .45) { var free = have.filter(function (n) { return !(n._busy > now); }); if (free.length) send(a, free[Math.random() * free.length | 0], "unbuild", now); }
+          if (have.length < want) { var n = spot(p); if (n) swarm.order(a, n, "build"); }
+          else if (Math.random() < .45) { var free = have.filter(function (n) { return !swarm.busy(n); }); if (free.length) swarm.order(a, free[Math.random() * free.length | 0], "unbuild"); }
         });
       }, 300);
-      new MutationObserver(function (ms) { ms.forEach(function (m) { m.target._busy = 0; }); }).observe(field, { subtree: true, attributes: true, attributeFilter: ["data-swarm-intro-pending"] });
       // click a square: a player of that part (or anyone free) adds or removes that note
       field.addEventListener("click", function (e) {
         var cell = e.target.closest(".cell"); if (!cell) return;
-        var n = cell.firstChild, now = performance.now(); if (n._busy > now) return;
+        var n = cell.firstChild, now = performance.now(); if (swarm.busy(n)) return;
         var free = swarm.units().filter(function (a) { return !a.working && !a.job; });
         free.sort(function (x, y) { return (y.kind === n._row.part.kind) - (x.kind === n._row.part.kind); });
-        if (free.length) { send(free[0], n, on(n) ? "unbuild" : "build", now); free[0].nextAct = now + 2500; }
+        if (free.length) { swarm.order(free[0], n, on(n) ? "unbuild" : "build"); free[0].nextAct = now + 2500; }
       });
-      $("clearBtn").onclick = function () { rows.forEach(function (r) { r.notes.forEach(function (n) { n.setAttribute("data-swarm-intro-pending", ""); }); }); };
+      $("clearBtn").onclick = function () { rows.forEach(function (r) { r.notes.forEach(function (n) { swarmIntro.setPiece(n, { built: false }); }); }); };
 
       // ---------- sound: a 16-step loop over a 4-bar chord cycle (A minor, A minor, F, G) ----------
       var AC, bus, noise, timer = null, nextT = 0, step = 0, ROOT = [55, 55, 43.65, 49], THIRD = [3, 3, 4, 4], stats = { played: 0 };
